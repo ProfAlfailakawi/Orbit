@@ -12,7 +12,7 @@ import type { IncidentCaseFile, PlatformLifecycleState, PlatformRecord, RadarEve
 import { buildRows, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
 import { tokenNotice } from './core/expiry';
 import { Dashboard, type Explanation, type Logos } from './components/Dashboard';
-import { Icon, LoginArt, Mark } from './components/Mark';
+import { Icon, Mark } from './components/Mark';
 import { pushBlockedMessage, pushInstallMessage } from './lib/native';
 import PasskeyEntry, { rearmPasskeyAuto } from './components/PasskeyEntry';
 import PasskeyPanel from './components/PasskeyPanel';
@@ -31,6 +31,13 @@ function useOnline() {
   }, []);
   return online;
 }
+
+/** Decorative planets for the sign-in scene: kinds of checks Orbit runs, not anyone's programs or results. */
+const LOGIN_PLANETS = [
+  { r: 50, a: -90, label: 'الموقع · يستجيب' }, { r: 34, a: 200, label: 'سرعة الظهور', warn: true }, { r: 20, a: -20, label: 'GitHub' },
+  { r: 34, a: -130, label: 'Actions' }, { r: 50, a: 40, label: 'شهادة HTTPS', warn: true }, { r: 20, a: 130, label: 'الحساس' },
+  { r: 50, a: 15, label: 'النطاق' }, { r: 50, a: 150, label: 'سجلات الخادم' },
+];
 
 export default function App() {
   const online = useOnline();
@@ -416,22 +423,32 @@ export default function App() {
 
   if (isLocked) {
     return (
-      <div className="login-wrap" dir="rtl">
-        <div className="login-stage">
-        <aside className="login-aside" aria-label="عن أوربت">
-          <LoginArt />
-          <div className="login-copy">
-            <h2>كل برامجك في مدار واحد</h2>
-            <p>يراقب مواقعك ومستودعاتك ويقول لك بالضبط ما الذي يحتاج انتباهك.</p>
-            <ul className="login-points">
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7.8 12.4 2.8 2.8 5.6-6" /></svg>يفحص برامجك باستمرار</li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6.2" /><circle cx="12" cy="16.9" r=".6" /></svg>ينبّهك عند أي مشكلة</li>
-              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9h8M8 13h5" /></svg>يجهّز لك نصّها لتلصقه في كلود</li>
-            </ul>
+      <div className="login-wrap login-space" dir="rtl">
+        <div className="space-scene" aria-hidden="true">
+          <div className="space-stars" />
+          <div className="space-orbit">
+            <span className="space-ring r1" /><span className="space-ring r2" /><span className="space-ring r3" />
+            <span className="space-core" />
+            {LOGIN_PLANETS.map(p => (
+              <span key={p.label} className={'space-planet' + (p.warn ? ' is-warn' : '')} style={{ '--x': `${50 + p.r * Math.cos((p.a * Math.PI) / 180)}%`, '--y': `${50 + p.r * Math.sin((p.a * Math.PI) / 180)}%` } as React.CSSProperties}>
+                <i /><span className={p.a > 90 && p.a < 270 ? 'to-left' : 'to-right'}>{p.label}</span>
+              </span>
+            ))}
           </div>
-        </aside>
+        </div>
+        <div className="login-stage">
+        <section className="login-intro" aria-label="عن أوربت">
+          <div className="login-logo"><img src="/icon.svg" alt="" width={48} height={48} /><span>أوربت</span></div>
+          <h1>كل برامجك في مدارٍ واحد.</h1>
+          <p className="login-lead">يفحصها باستمرار، وينبّهك عند أي مشكلة، ويجهّز لك نصًّا جاهزًا لتلصقه في Claude.</p>
+          <div className="login-kpis" aria-hidden="true">
+            <div><b>14</b><small>تعمل بسلام</small></div>
+            <div><b className="is-warn">2</b><small>تحتاج انتباهك</small></div>
+            <div><b>92<em>%</em></b><small>صحة المنظومة</small></div>
+          </div>
+          <p className="login-kpi-note">أرقام توضيحية لشكل اللوحة، وليست بيانات حقيقية.</p>
+        </section>
         <form className="card login" onSubmit={handleLogin}>
-          <div className="login-brand"><Mark size={44} /><div><h1>أوربت</h1><p className="login-sub">مراقب برامجك</p></div></div>
           <label htmlFor="orbit-passkey-input" className="login-label"><Icon name="key" size={16} />رمز الدخول</label>
           <input id="orbit-passkey-input" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={passkeyInput} onChange={event => setPasskeyInput(event.target.value)} />
           {authError && <p role="alert" className="error">{authError}</p>}
