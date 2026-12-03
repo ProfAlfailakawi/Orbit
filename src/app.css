@@ -889,3 +889,26 @@ html[data-device="duo"] .rs-bad .rs-info span { overflow-wrap: normal; word-brea
   .login-space .login-stage { animation: rise .55s cubic-bezier(.2, .7, .2, 1) backwards; }
 }
 @keyframes space-pulse { 50% { box-shadow: 0 0 100px 28px rgba(80, 230, 190, .45); } }
+/* iPhone Duo book (inner screen, landscape): intro on the right page, form on the left one, nothing on the hinge. */
+@media screen and (min-width: 721px) and (max-width: 1000px) and (min-height: 520px) and (max-height: 960px) and (orientation: landscape) {
+  .login-space { place-items: center stretch; padding-inline: 0; }
+  .login-space .login-stage { display: grid; max-width: none; grid-template-columns: [page-r] minmax(0, 1fr) [spine] 32px [page-l] minmax(0, 1fr); gap: 0; align-items: center; min-height: 0; }
+  .login-space .login-stage::before { content: none; }
+  .login-space .login-intro { grid-column: page-r; padding-inline: calc(var(--gut-r) + var(--duo-reserve-r)) 24px; }
+  .login-space .login-stage .login { grid-column: page-l; grid-row: 1; width: auto; min-width: 0; margin-inline: 24px var(--gut-l); }
+  .login-space .login-intro h1 { margin-top: 16px; font-size: 2rem; }
+  .login-space .login-kpis { margin-top: 16px; }
+  .login-space .login-kpis b { font-size: 1.9rem; }
+  .space-orbit { width: 520px; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: .35; }
+  .space-planet > span { display: none; }
+}
+/* Short windows (folded landscape 594x368, tabletop 669x520, laptop 951x350): the code field stays on the first screen. */
+@media (max-height: 520px) {
+  .login-space { padding-top: max(12px, env(safe-area-inset-top)); }
+  .login-space .login-stage { gap: 12px; }
+  .login-space .login-lead, .login-space .login-kpis, .login-space .login-kpi-note { display: none; }
+  .login-space .login-logo { font-size: 1.3rem; } .login-space .login-logo img { width: 36px; height: 36px; border-radius: 10px; }
+  .login-space .login-intro h1 { margin-top: 8px; font-size: 1.5rem; }
+  .login-space .login { padding: 14px 16px; gap: 8px; }
+  .login-space .login input[type=password], .login-space .login .btn-primary { height: 46px; min-height: 46px; }
+}
