@@ -70,6 +70,18 @@ export interface LogEntry {
 /** Noise every service has: a visitor who closed the tab, a probe that was cut short. */
 const BENIGN = /client disconnected|request aborted|ECONNRESET|socket hang up|context canceled/i;
 
+/**
+ * Known background noise of one program, not a failure. MIRAS confirms every user write in Firestore before it answers
+ * (its durability guard turns a failed confirmation into HTTP 503, which is still counted here). Only its background sync,
+ * started right after a reply, stalls when Cloud Run stops the CPU between requests and logs DEADLINE_EXCEEDED; it retries
+ * on the next request and saves on shutdown, so the data still reaches Firestore. Keeping the CPU on would cost money.
+ */
+const KNOWN_BACKGROUND: Record<string, RegExp> = {
+  MIRAS: /DEADLINE_EXCEEDED/,
+};
+export const isKnownBackgroundNoise = (codeName: string | undefined, message: string) =>
+  Boolean(codeName && KNOWN_BACKGROUND[codeName.toUpperCase()]?.test(message));
+
 function messageOf(e: LogEntry): string {
   const j = e.jsonPayload;
   const fromJson = [j?.message, j?.msg, typeof j?.error === 'string' ? j.error : (j?.error as { message?: unknown } | undefined)?.message].find((x): x is string => typeof x === 'string' && x.trim().length > 0);
@@ -86,12 +98,12 @@ function messageOf(e: LogEntry): string {
  * Groups that can concern visitors are kept first (four at most), then a couple of the rest, so a noisy failing revision
  * can never crowd a visitor-facing error out of the list. Messages are cleaned like the browser sensor's: log lines can quote what a visitor sent.
  */
-export function summarizeLogEntries(entries: LogEntry[], serving?: string[] | null): ServerError[] {
+export function summarizeLogEntries(entries: LogEntry[], serving?: string[] | null, codeName?: string): ServerError[] {
   const groups = new Map<string, ServerError>();
   const seenAt = new Map<string, number[]>();
   for (const e of entries) {
     const raw = messageOf(e);
-    if (!raw || BENIGN.test(raw)) continue;
+    if (!raw || BENIGN.test(raw) || isKnownBackgroundNoise(codeName, raw)) continue;
     const cleaned = scrubText(redactPathIds(sanitizeTelemetryPayload(raw.replace(/https?:\/\/[^\s)'"]+/g, u => u.split(/[?#]/)[0])).sanitized)).slice(0, 160);
     const revision = typeof e.resource?.labels?.revision_name === 'string' && /^[a-z][a-z0-9-]{0,62}$/.test(e.resource.labels.revision_name) ? e.resource.labels.revision_name : undefined;
     const key = cleaned.replace(/\d{2,}/g, 'N') + '|' + (revision || '');
