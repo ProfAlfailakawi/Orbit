@@ -163,3 +163,16 @@ test('the same error three times within half an hour is red; three times spread 
   assert.match(serverWarnings(p, NOW).join(' '), /spread.*3 مرة في آخر يوم/);
   assert.equal(serverProblems(p, NOW + 20 * 3_600_000).length, 1, 'a daily check stays valid until the next one');
 });
+
+test('MIRAS background Firestore deadline is known noise; its 503s and other programs still count', () => {
+  const deadline = [
+    { textPayload: '⚠️ Cloud Firestore sync transaction failed: 4 DEADLINE_EXCEEDED: Deadline exceeded after 123.401s' },
+    { textPayload: '⚠️ Unhandled rejection: 4 DEADLINE_EXCEEDED: Deadline exceeded after 123.401s' },
+    { textPayload: 'Error: 4 DEADLINE_EXCEEDED: Deadline exceeded after 61.097s,metadata filters: 0.001s' },
+  ];
+  const visitorFailure = { httpRequest: { status: 503 } };
+  const miras = summarizeLogEntries([...deadline, visitorFailure], null, 'MIRAS');
+  assert.deepEqual(miras.map(e => e.text), ['الخادم أعاد HTTP 503']);
+  assert.equal(summarizeLogEntries(deadline, null, 'ORDER').length > 0, true, 'only MIRAS is exempt');
+  assert.equal(summarizeLogEntries(deadline).length > 0, true, 'no program named: nothing hidden');
+});

@@ -1247,7 +1247,7 @@ async function startServer() {
         platforms = platforms.map(p => {
           const got = byCode.get(p.codeName.toUpperCase());
           if (!got) return p;
-          return 'entries' in got.result ? applyServerErrors(p, summarizeLogEntries(got.result.entries, got.serving), null, now) : applyServerErrors(p, null, got.result.error, now);
+          return 'entries' in got.result ? applyServerErrors(p, summarizeLogEntries(got.result.entries, got.serving, got.source.codeName), null, now) : applyServerErrors(p, null, got.result.error, now);
         });
       }
       if (githubAuth.mode() === 'pat') await tokenWatch.check(await githubAuth.token());
