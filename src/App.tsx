@@ -16,6 +16,7 @@ import { Icon, Mark } from './components/Mark';
 import { pushBlockedMessage, pushInstallMessage } from './lib/native';
 import PasskeyEntry, { rearmPasskeyAuto } from './components/PasskeyEntry';
 import PasskeyPanel from './components/PasskeyPanel';
+import { publishNativeNav } from './native/nativeNav';
 import { autoRegisterNativePush, disablePush, enablePush, readPushDevices, readPushState, sendTestPush, type PushState } from './core/pushClient';
 import { devicesPhrase } from './lib/devicesPhrase';
 
@@ -37,6 +38,11 @@ const LOGIN_PLANETS = [
   { r: 50, a: -90, label: 'الموقع · يستجيب' }, { r: 34, a: 200, label: 'سرعة الظهور', warn: true }, { r: 20, a: -20, label: 'GitHub' },
   { r: 34, a: -130, label: 'Actions' }, { r: 50, a: 40, label: 'شهادة HTTPS', warn: true }, { r: 20, a: 130, label: 'الحساس' },
   { r: 50, a: 15, label: 'النطاق' }, { r: 50, a: 150, label: 'سجلات الخادم' },
+];
+
+const ORBIT_NATIVE_ITEMS = [
+  { id: 'orbit', label: 'المدار', symbol: 'circle.circle', tab: true },
+  { id: 'roster', label: 'برامجك', symbol: 'square.stack.3d.up', tab: true },
 ];
 
 export default function App() {
@@ -420,6 +426,21 @@ export default function App() {
     if (!response.ok) throw new Error('تعذر الشرح الآن');
     return response.json();
   };
+
+  // غلاف تطبيق Apple: «المدار» و«برامجك» في شريط تبويب أصلي بعد الدخول. الصفحة واحدة، فكل تبويب ينقل إلى قسمه.
+  useEffect(() => {
+    if (isLocked) {
+      publishNativeNav(null);
+      return;
+    }
+    const jump = (id: string) => {
+      const target = id === 'roster' ? document.querySelector('.roster') : null;
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+    };
+    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: 'orbit' }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+  }, [isLocked, isDemo]);
 
   if (isLocked) {
     return (
