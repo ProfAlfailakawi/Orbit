@@ -85,10 +85,10 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect }: {
       <svg className="orbit-art" viewBox="0 0 360 360" aria-hidden="true">
         <defs>
           <radialGradient id="orb-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stopColor="#69ffcd" stopOpacity=".26" /><stop offset=".6" stopColor="#33bfa6" stopOpacity=".08" /><stop offset="1" stopColor="#33bfa6" stopOpacity="0" />
+            <stop className="orb-glow-a" offset="0" stopColor="#69ffcd" stopOpacity=".26" /><stop offset=".6" stopColor="#33bfa6" stopOpacity=".08" /><stop offset="1" stopColor="#33bfa6" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="orb-core" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#2b6a69" /><stop offset=".55" stopColor="#133d49" /><stop offset="1" stopColor="#142c40" />
+            <stop className="orb-core-a" offset="0" stopColor="#2b6a69" /><stop className="orb-core-b" offset=".55" stopColor="#133d49" /><stop className="orb-core-c" offset="1" stopColor="#142c40" />
           </linearGradient>
         </defs>
         <circle cx="180" cy="180" r="178" fill="url(#orb-glow)" className="orbit-breathe" />

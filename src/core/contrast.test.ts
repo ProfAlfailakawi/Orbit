@@ -5,7 +5,8 @@ import fs from 'node:fs';
 const css = fs.readFileSync(new URL('../app.css', import.meta.url), 'utf8');
 const block = (re: RegExp) => Object.fromEntries([...(css.match(re)?.[1] ?? '').matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map(m => [m[1], m[2]]));
 const light = block(/:root\s*\{([^}]*)\}/);
-const dark = { ...light, ...block(/prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/) };
+// «ليلي» (chosen, or «تلقائي» on a dark device) overrides the root tokens on html[data-theme="dark"].
+const dark = { ...light, ...block(/html\[data-theme="dark"\]\s*\{([^}]*)\}/) };
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -37,6 +38,25 @@ const shapes: Array<[string, string]> = [
   ['bad-edge', 'bad-bg'], ['warn-edge', 'warn-bg'], ['ok-edge', 'ok-bg'],
   ['hero-1', 'hero-bad'], ['hero-1', 'hero-warn'], ['hero-1', 'hero-local'], ['hero-local', 'hero-1'], ['hero-local', 'hero-2'],
 ];
+// The sign-in scene keeps its own palette (--sp-*), one per theme.
+const spLight = block(/html\[data-theme="light"\] \.login-space\s*\{([^}]*)\}/);
+const spDark = block(/\n\.login-space\s*\{([^}]*)\}/);
+const spPairs: Array<[string, string]> = [['sp-ink', 'sp-bg'], ['sp-muted', 'sp-bg']];
+
+test('both themes define every token the other one does', () => {
+  assert.notDeepEqual(light, dark);
+  assert.equal(dark['hero-1'] !== light['hero-1'], true, 'the orbit must have its own daylight sky');
+});
+
+for (const [name, sp] of [['light', spLight], ['dark', spDark]] as const) {
+  test(`${name} sign-in scene: text meets WCAG AA`, () => {
+    for (const [fg, bg] of spPairs) {
+      assert.ok(sp[fg] && sp[bg], `missing ${fg} or ${bg} in the ${name} sign-in scene`);
+      const r = ratio(sp[fg], sp[bg]);
+      assert.ok(r >= 4.5, `${fg} on ${bg} is ${r.toFixed(2)}:1 in the ${name} sign-in scene`);
+    }
+  });
+}
 const colour = (theme: Record<string, string>, key: string) => (key.startsWith('#') ? key : theme[key]);
 
 for (const [name, theme] of [['light', light], ['dark', dark]] as const) {

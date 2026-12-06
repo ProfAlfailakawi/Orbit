@@ -11,10 +11,10 @@
   --bad-ink: #a3200f; --bad-bg: #fff0ee; --bad-edge: #e0402e;
   --warn-ink: #7a4300; --warn-bg: #fff6e0; --warn-edge: #bd7600;
   --ok-ink: #046a41; --ok-bg: #e9f8f0; --ok-edge: #0d8d52;
-  /* The orbit is deep teal space in both themes. */
-  --hero-1: #0e172f; --hero-2: #102c47; --hero-ink: #f2fbf8; --hero-muted: #bcd6e8; --hero-accent: #86edc9;
-  --hero-bad: #ff7a68; --hero-warn: #f7b23c; --hero-ok: #6be8be; --hero-local: #98a2cc;
-  --hero-btn: #ffffff; --hero-btn-ink: #0e2436;
+  /* The orbit: a daylight sky (نهاري) here, the deep teal space (ليلي) in html[data-theme="dark"]. Same hues, darker for paper. */
+  --hero-1: #f3f8fd; --hero-2: #e2f1f1; --hero-ink: #0d1b33; --hero-muted: #3b4e66; --hero-accent: #0a6f5c;
+  --hero-bad: #b3261e; --hero-warn: #8a4a00; --hero-ok: #08704f; --hero-local: #4a5480;
+  --hero-btn: #10223f; --hero-btn-ink: #ffffff;
   --glow-a: rgba(99, 102, 241, .14); --glow-b: rgba(20, 184, 166, .13);
   --shadow: 0 1px 2px rgba(16, 22, 47, .05), 0 10px 28px -14px rgba(63, 70, 224, .22);
   /* One corner scale: small controls, cards, the hero. Pills stay round. */
@@ -30,8 +30,8 @@
   --fs-xs: .78rem; --fs-sm: .88rem; --fs-md: 1rem; --fs-lg: 1.2rem; --fs-xl: 1.5rem; --fs-2xl: 1.9rem; --fs-3xl: 2.4rem;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* «ليلي»: chosen, or «تلقائي» on a dark device. data-theme is set before the first paint (index.html, src/lib/theme.ts). */
+html[data-theme="dark"] {
     --bg: #080d1c; --card: #131a33; --ink: #eef1ff; --muted: #b4bdd8; --line: #2a3358;
     --btn: #93a4ff; --btn2: #b49bff; --btn-ink: #0a0e1f; --focus: #93a4ff;
     --bad-ink: #ffb5a8; --bad-bg: #3a1816; --bad-edge: #ff7060;
@@ -39,8 +39,10 @@
     --ok-ink: #8ce6b6; --ok-bg: #0f2e20; --ok-edge: #43d391;
     --glow-a: rgba(124, 138, 255, .16); --glow-b: rgba(45, 212, 191, .12);
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 30px -14px rgba(0, 0, 0, .7);
+    --hero-1: #0e172f; --hero-2: #102c47; --hero-ink: #f2fbf8; --hero-muted: #bcd6e8; --hero-accent: #86edc9;
+    --hero-bad: #ff7a68; --hero-warn: #f7b23c; --hero-ok: #6be8be; --hero-local: #98a2cc;
+    --hero-btn: #ffffff; --hero-btn-ink: #0e2436;
     color-scheme: dark;
-  }
 }
 /* Where the zone is active (the shared Duo definition, the same in every static page): the portrait inner and outer screens (any portrait
    up to 700 px wide: 382x580, 470x780, 669x867), the folded landscape 594x368, a real hinge, and the book spread (landscape inner
@@ -438,9 +440,7 @@ button, a, input, .sat { touch-action: manipulation; }
 .detail .detail-close { grid-area: close; }
 .detail .detail-actions { grid-area: acts; }
 /* Dark theme: a deeper space, so the hero separates from the page instead of looking frosted grey. */
-@media (prefers-color-scheme: dark) {
-  .hero { background: radial-gradient(ellipse 60% 50% at 50% 34%, rgba(71, 155, 147, .2), transparent 70%), linear-gradient(124deg, #0b1d33 0%, #0b1428 53%, #070d1d 100%); }
-}
+html[data-theme="dark"] .hero { background: radial-gradient(ellipse 60% 50% at 50% 34%, rgba(71, 155, 147, .2), transparent 70%), linear-gradient(124deg, #0b1d33 0%, #0b1428 53%, #070d1d 100%); }
 @media (max-width: 760px) { .detail-info strong { font-size: var(--fs-sm); } }
 
 /* ═══ Beauty pass 5: icons beside short labels, calmer Arabic type, tidy roster ═══ */
@@ -671,11 +671,9 @@ h1, .brand, .roster-head h2, .banner-demo strong { letter-spacing: normal; }
   .login-aside, .login-stage .login { padding-block: 22px; gap: 12px; }
   .login-stage .login { gap: 12px; }
 }
-@media (prefers-color-scheme: dark) {
-  .page::before, .login-stage::before {
+html[data-theme="dark"] .page::before, html[data-theme="dark"] .login-stage::before {
     background: linear-gradient(rgba(255, 255, 255, .08), rgba(255, 255, 255, .08)) center / 1px 100% no-repeat,
       linear-gradient(90deg, transparent, rgba(0, 0, 0, .22) 32%, rgba(0, 0, 0, .42) 50%, rgba(0, 0, 0, .22) 68%, transparent);
-  }
 }
 /* Real hinge (progressive): when the browser reports two side-by-side segments, the spine covers the hinge exactly. */
 @media screen and (min-width: 721px) and (max-width: 1000px) and (min-height: 520px) and (max-height: 960px) and (orientation: landscape) and (horizontal-viewport-segments: 2) {
@@ -709,7 +707,7 @@ h1, .brand, .roster-head h2, .banner-demo strong { letter-spacing: normal; }
   .hero .btn-primary { min-height: 46px; margin-top: 2px; }
   .add, .hero { scroll-margin-top: 10px; }
 }
-@media screen and (max-height: 420px) and (min-width: 560px) and (prefers-color-scheme: dark) { .bar { box-shadow: 0 -12px 28px -20px rgba(0, 0, 0, .8); } }
+@media screen and (max-height: 420px) and (min-width: 560px) { html[data-theme="dark"] .bar { box-shadow: 0 -12px 28px -20px rgba(0, 0, 0, .8); } }
 
 /* Duo column (portrait inner and outer screens): the bar is 78 px narrower, so its actions become icon-only 44 px targets
    (the labels stay for screen readers) instead of wrapping into a second row that would eat the first screen. Below 361 px the
@@ -936,3 +934,130 @@ html[data-device="duo"] .rs-bad .rs-info span { overflow-wrap: normal; word-brea
   .login-kpi-note { display: none; }
 }
 @media (max-width: 899px) and (min-height: 521px) and (max-height: 760px) and (orientation: portrait) { .login-space { --orb: min(150px, 40vw); } .login-space .login-lead { display: none; } }
+
+/* ═══ «نهاري»: the daylight orbit (2026-12) ═══
+   Everything above is shared or tokenised; the deep space look (ليلي) lives in html[data-theme="dark"] and the hard-coded glows above.
+   Here the same identity on paper: a pale sky, teal orbits drawn in ink instead of light, white satellites with soft shadows,
+   and darker versions of the same status hues (every text pair is AA, see src/core/contrast.test.ts). */
+html[data-theme="light"] .hero {
+  background: radial-gradient(ellipse 60% 52% at 50% 36%, rgba(64, 196, 168, .2), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 100% 0%, rgba(120, 132, 255, .12), transparent 70%),
+    linear-gradient(124deg, var(--hero-2) 0%, #eef4fd 55%, var(--hero-1) 100%);
+  box-shadow: 0 30px 60px -34px rgba(26, 52, 98, .38), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+html[data-theme="light"] .hero::before { background: radial-gradient(circle, rgba(64, 196, 168, .16), transparent 68%); }
+html[data-theme="light"] .hero::after { border-color: rgba(18, 108, 96, .16); }
+html[data-theme="light"] .hero-stars { opacity: .55; background-image: radial-gradient(1.4px 1.4px at 12% 18%, #6c86b8, transparent), radial-gradient(1px 1px at 28% 72%, #3ea58d, transparent), radial-gradient(1.2px 1.2px at 46% 10%, #6c86b8, transparent), radial-gradient(1px 1px at 63% 86%, #3ea58d, transparent), radial-gradient(1.4px 1.4px at 84% 22%, #6c86b8, transparent), radial-gradient(1px 1px at 92% 64%, #3ea58d, transparent), radial-gradient(1.2px 1.2px at 5% 58%, #6c86b8, transparent), radial-gradient(1px 1px at 74% 46%, #3ea58d, transparent), radial-gradient(1px 1px at 38% 92%, #6c86b8, transparent); }
+html[data-theme="light"] .hero-bad .hero-aura { --aura: rgba(232, 74, 52, .1); box-shadow: inset 0 0 90px rgba(232, 74, 52, .07); }
+html[data-theme="light"] .hero-warn .hero-aura { --aura: rgba(240, 160, 40, .16); }
+html[data-theme="light"] .hero-ok .hero-aura { --aura: rgba(40, 190, 140, .12); }
+html[data-theme="light"] .hero-bad { box-shadow: 0 30px 60px -34px rgba(150, 40, 30, .4), inset 0 1px 0 rgba(255, 255, 255, .9); }
+html[data-theme="light"] .hero .btn-primary { box-shadow: 0 12px 28px -12px rgba(16, 34, 63, .55); }
+html[data-theme="light"] .btn-explain { border-color: rgba(18, 108, 96, .4); background: rgba(255, 255, 255, .55); }
+html[data-theme="light"] .explain { background: rgba(255, 255, 255, .78); border-color: rgba(18, 108, 96, .2); box-shadow: 0 10px 24px -18px rgba(26, 52, 98, .5); }
+html[data-theme="light"] .tally li { background: rgba(255, 255, 255, .78); border-color: color-mix(in srgb, var(--c) 40%, transparent); box-shadow: 0 4px 12px -8px rgba(26, 52, 98, .35); }
+
+/* The orbit art: rings and arcs in teal ink, a pearl core, a comet that is a teal stroke instead of light. */
+html[data-theme="light"] .orbit-line { stroke: rgba(18, 108, 96, .24); }
+html[data-theme="light"] .orbit-line-fill { fill: rgba(64, 196, 168, .06); }
+html[data-theme="light"] .orbit-core-disc { stroke: rgba(18, 108, 96, .3); filter: drop-shadow(0 10px 22px rgba(26, 82, 98, .22)); }
+html[data-theme="light"] .orbit.is-calm .orbit-core-disc { filter: drop-shadow(0 10px 26px rgba(20, 150, 110, .3)); }
+html[data-theme="light"] .orb-core-a { stop-color: #ffffff; }
+html[data-theme="light"] .orb-core-b { stop-color: #f1faf7; }
+html[data-theme="light"] .orb-core-c { stop-color: #d9eef0; }
+html[data-theme="light"] .orb-glow-a { stop-color: #40c4a8; stop-opacity: .2; }
+html[data-theme="light"] .orbit-arc-track { stroke: rgba(18, 108, 96, .12); }
+html[data-theme="light"] .orbit-arc { filter: drop-shadow(0 2px 5px rgba(10, 111, 92, .35)); }
+html[data-theme="light"] .orbit-core i { color: #33606a; opacity: 1; }
+html[data-theme="light"] .orbit-core b { color: var(--hero-ink); text-shadow: 0 1px 0 #fff; }
+html[data-theme="light"] .orbit-name { color: var(--hero-ink); }
+html[data-theme="light"] .orbit-name-bad { color: var(--hero-bad); } html[data-theme="light"] .orbit-name-warn { color: var(--hero-warn); }
+html[data-theme="light"] .orbit-name-ok { color: var(--hero-ok); } html[data-theme="light"] .orbit-name-local { color: var(--hero-local); }
+html[data-theme="light"] .ring-out { border-color: rgba(18, 108, 96, .34); }
+html[data-theme="light"] .ring-inn { border-color: rgba(18, 108, 96, .28); box-shadow: 0 0 44px rgba(64, 196, 168, .1), inset 0 0 30px rgba(64, 196, 168, .06); }
+html[data-theme="light"] .ring::before { background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, rgba(10, 140, 112, .04) 250deg, rgba(10, 140, 112, .4) 350deg, rgba(10, 111, 92, .9) 360deg); filter: drop-shadow(0 0 3px rgba(10, 140, 112, .35)); }
+
+/* Satellites: white pearls with the state ring and a soft daylight shadow; the flag sits on a white rim. */
+html[data-theme="light"] .sat-bad { --g: rgba(179, 38, 30, .32); }
+html[data-theme="light"] .sat-warn { --g: rgba(138, 74, 0, .28); }
+html[data-theme="light"] .sat-ok { --g: rgba(8, 112, 79, .24); }
+html[data-theme="light"] .sat-dot { box-shadow: 0 0 0 3px var(--c), 0 0 0 7px rgba(255, 255, 255, .7), 0 8px 18px -6px var(--g), 0 6px 16px -8px rgba(26, 52, 98, .4); }
+html[data-theme="light"] .sat:hover .sat-dot, html[data-theme="light"] .sat.is-selected .sat-dot { box-shadow: 0 0 0 3px var(--c), 0 0 0 8px rgba(255, 255, 255, .9), 0 0 0 9px color-mix(in srgb, var(--c) 30%, transparent), 0 10px 22px -6px var(--g); }
+html[data-theme="light"] .sat-flag { border-color: #ffffff; }
+
+/* The detail card: frosted paper instead of frosted night. */
+html[data-theme="light"] .detail { background: rgba(255, 255, 255, .8); border-color: rgba(18, 108, 96, .2); box-shadow: 0 14px 30px -18px rgba(26, 52, 98, .45); }
+html[data-theme="light"] .detail-info strong { color: var(--hero-ink); }
+html[data-theme="light"] .detail-close { background: rgba(13, 27, 51, .06); }
+html[data-theme="light"] .detail-badge { box-shadow: 0 0 0 3px var(--c), 0 6px 18px -8px rgba(26, 52, 98, .45); }
+
+/* The page itself: a faint sky wash under the bar so the orbit and the list read as one place. */
+html[data-theme="light"] .shell:not(.login-wrap) { background: linear-gradient(180deg, rgba(64, 196, 168, .07) 0, transparent 760px), radial-gradient(720px 380px at 88% -8%, var(--glow-a), transparent 70%), radial-gradient(620px 340px at 4% 4%, var(--glow-b), transparent 70%), var(--bg); }
+@media screen and (min-width: 721px) and (max-width: 1000px) and (min-height: 520px) and (max-height: 960px) and (orientation: landscape) {
+  html[data-theme="light"][data-device='duo'] .hero {
+    background: radial-gradient(circle 300px at 0 100%, rgba(64, 196, 168, .14), transparent 68%),
+      radial-gradient(ellipse 60% 52% at 50% 36%, rgba(64, 196, 168, .2), transparent 70%),
+      linear-gradient(124deg, var(--hero-2) 0%, #eef4fd 55%, var(--hero-1) 100%);
+  }
+}
+
+/* Sign-in, daylight: the same orbit scene on a morning sky. */
+html[data-theme="light"] .login-space {
+  --sp-bg: #eef3fb; --sp-ink: #0f1a36; --sp-muted: #45526e; --sp-ok: #0f9a72; --sp-warn: #c77700; --sp-violet: #5b4bd6;
+  color-scheme: light;
+  background: radial-gradient(700px 700px at 32% 50%, rgba(110, 124, 245, .16), transparent 65%), radial-gradient(500px 400px at 100% 0, rgba(64, 196, 168, .16), transparent 70%), linear-gradient(180deg, #f6f9ff, var(--sp-bg));
+}
+html[data-theme="light"] .space-stars { opacity: .45; background-image: radial-gradient(1.2px 1.2px at 20% 30%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 70% 80%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 40% 70%, #3ea58d, transparent), radial-gradient(1.2px 1.2px at 85% 20%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 10% 85%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 55% 12%, #3ea58d, transparent); }
+html[data-theme="light"] .space-ring { border-color: rgba(60, 76, 170, .2); }
+html[data-theme="light"] .space-core { box-shadow: 0 0 70px 16px rgba(40, 190, 150, .25); }
+html[data-theme="light"] .space-planet i { box-shadow: 0 0 0 5px rgba(15, 154, 114, .16), 0 4px 12px rgba(15, 154, 114, .4); }
+html[data-theme="light"] .space-planet.is-warn i { box-shadow: 0 0 0 5px rgba(199, 119, 0, .16), 0 4px 12px rgba(199, 119, 0, .4); }
+html[data-theme="light"] .space-planet > span { background: rgba(255, 255, 255, .8); border-color: rgba(40, 56, 120, .12); box-shadow: 0 6px 16px -10px rgba(26, 52, 98, .45); }
+html[data-theme="light"] .login-kpis > div, html[data-theme="light"] .login-space .login { background: rgba(255, 255, 255, .74); border-color: rgba(40, 56, 120, .12); box-shadow: 0 30px 60px -34px rgba(26, 52, 98, .4); }
+html[data-theme="light"] .login-kpis b.is-warn { color: #8a4a00; }
+html[data-theme="light"] .login-kpi-note { color: #56627e; }
+html[data-theme="light"] .login-space .login input[type=password] { background: #ffffff; border-color: rgba(40, 56, 120, .28); }
+html[data-theme="light"] .login-space .login .btn-primary { background: linear-gradient(90deg, #5b4bd6, #4a3bc2); box-shadow: 0 14px 30px -14px #5b4bd6; }
+html[data-theme="light"] .login-space .login .btn:not(.btn-primary) { background: #ffffff; border-color: rgba(40, 56, 120, .2); color: var(--sp-ink); }
+html[data-theme="light"] .login-space .login .error { color: var(--bad-ink); }
+@media (max-width: 899px) and (min-height: 521px) and (orientation: portrait) {
+  html[data-theme="light"] .space-ring.r1 { border-color: rgba(60, 76, 170, .3); }
+  html[data-theme="light"] .space-planet i { box-shadow: 0 0 0 3px rgba(15, 154, 114, .16), 0 3px 8px rgba(15, 154, 114, .4); }
+  html[data-theme="light"] .space-planet.is-warn i { box-shadow: 0 0 0 3px rgba(199, 119, 0, .16), 0 3px 8px rgba(199, 119, 0, .4); }
+}
+
+/* ═══ «المظهر»: segmented control on the sign-in card, a menu in the dashboard bar ═══ */
+.theme-seg { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line); }
+.login-space .theme-seg { border-top-color: rgba(255, 255, 255, .12); }
+html[data-theme="light"] .login-space .theme-seg { border-top-color: rgba(40, 56, 120, .12); }
+.theme-seg-label { font-size: var(--fs-sm); font-weight: 600; color: var(--sp-muted, var(--muted)); }
+.theme-seg-options { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(127, 140, 180, .14); border: 1px solid rgba(127, 140, 180, .22); }
+.theme-seg-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--sp-ink, var(--ink)); font-size: var(--fs-sm); font-weight: 600; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+.theme-seg-btn .ico { opacity: .8; }
+.theme-seg-btn.is-active { background: #ffffff; color: #0f1a36; box-shadow: 0 2px 8px -3px rgba(16, 22, 47, .35); }
+html[data-theme="dark"] .theme-seg-btn.is-active { background: #e8ecf7; color: #0b1226; }
+.theme-seg-btn:focus-visible { outline: 3px solid var(--sp-violet, var(--focus)); outline-offset: 2px; }
+@media (max-width: 360px) { .theme-seg-btn { padding-inline: 9px; gap: 4px; } .theme-seg-btn .ico { display: none; } }
+@media (max-height: 520px) { .login-space .theme-seg { padding-top: 8px; } .theme-seg-btn { min-height: 36px; } }
+.theme-menu-title { margin: 2px 14px 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.theme-menu-row { display: inline-flex; align-items: center; gap: 8px; }
+.theme-menu-row .ico:last-child:not(:first-child) { margin-inline-start: auto; color: var(--ok-ink); }
+.theme-menu button.is-active { background: color-mix(in srgb, var(--btn) 10%, transparent); }
+.theme-menu button { grid-template-columns: 1fr; }
+.theme-menu .theme-menu-row { display: flex; }
+/* iPhone Duo app capsule: the menus open beside the vertical capsule instead of under it (off the screen edge). */
+@media screen and (orientation: portrait) and (max-width: 560px), screen and (orientation: landscape) and (max-width: 1000px) and (min-height: 421px) {
+  html[data-device="duo"][data-shell="app"][data-widget-side="right"] .bar-actions .bell-menu { top: 0; right: calc(100% + 10px); left: auto; }
+  html[data-device="duo"][data-shell="app"][data-widget-side="left"] .bar-actions .bell-menu { top: 0; left: calc(100% + 10px); right: auto; }
+}
+/* ليلي: the red status line on the frosted detail card and over the core read at 3.5-4.2:1; a lighter coral of the same hue reaches AA. */
+html[data-theme="dark"] .detail-bad .detail-info span, html[data-theme="dark"] .orbit-name-bad { color: #ff9e91; }
+/* «المظهر» in a narrow sign-in card (Duo book page, 320 px phones): the three choices share the row and drop their icons instead of overflowing. */
+.theme-seg { container-type: inline-size; }
+.theme-seg-options { max-width: 100%; min-width: 0; }
+.theme-seg-btn { flex: 1 1 auto; justify-content: center; min-width: 0; white-space: nowrap; }
+@container (max-width: 330px) {
+  .theme-seg-options { flex: 1 1 100%; }
+  .theme-seg-btn { padding-inline: 8px; gap: 4px; }
+  .theme-seg-btn .ico { display: none; }
+}

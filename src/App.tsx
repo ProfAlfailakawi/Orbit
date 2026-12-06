@@ -19,6 +19,8 @@ import PasskeyPanel from './components/PasskeyPanel';
 import { publishNativeNav } from './native/nativeNav';
 import { autoRegisterNativePush, disablePush, enablePush, readPushDevices, readPushState, sendTestPush, type PushState } from './core/pushClient';
 import { devicesPhrase } from './lib/devicesPhrase';
+import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
+import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
 
 const ORBIT_BUILD_ID = import.meta.env.VITE_ORBIT_BUILD_ID || 'development';
 
@@ -64,7 +66,11 @@ export default function App() {
   const [pushDevices, setPushDevices] = useState(0);
   const [bellOpen, setBellOpen] = useState(false);
   const [testingPush, setTestingPush] = useState(false);
+  const [themePref, setThemePrefState] = useState<ThemePref>(() => (typeof window === 'undefined' ? 'auto' : readThemePref()));
+  const chooseTheme = (pref: ThemePref) => { setThemePref(pref); setThemePrefState(pref); };
+  useEffect(() => watchTheme(setThemePrefState), []);
   const bellRef = useRef<HTMLDivElement>(null);
+  const activeNavRef = useRef('orbit');
   const autoSyncedRef = useRef(false);
   const logosAskedRef = useRef(false);
   const bannerTimer = useRef<number | undefined>(undefined);
@@ -430,17 +436,20 @@ export default function App() {
   // غلاف تطبيق Apple: «المدار» و«برامجك» في شريط تبويب أصلي بعد الدخول. الصفحة واحدة، فكل تبويب ينقل إلى قسمه.
   useEffect(() => {
     if (isLocked) {
-      publishNativeNav(null);
+      // Signed out: no destinations, but the shell still follows the chosen appearance.
+      activeNavRef.current = 'orbit';
+      publishNativeNav({ items: [], themePref });
       return;
     }
     const jump = (id: string) => {
+      activeNavRef.current = id;
       const target = id === 'roster' ? document.querySelector('.roster') : null;
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
-      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
     };
-    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: 'orbit' }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
-  }, [isLocked, isDemo]);
+    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+  }, [isLocked, isDemo, themePref]);
 
   if (isLocked) {
     return (
@@ -475,6 +484,7 @@ export default function App() {
           {authError && <p role="alert" className="error">{authError}</p>}
           <button type="submit" className="btn btn-primary">دخول</button>
           <PasskeyEntry onSuccess={data => { void completeLogin(data); }} holdAuto={passkeyInput.length > 0} />
+          <ThemeSegmented pref={themePref} onChange={chooseTheme} />
         </form>
         </div>
       </div>
@@ -519,6 +529,7 @@ export default function App() {
               )}
             </div>
           )}
+          <ThemeMenu pref={themePref} onChange={chooseTheme} />
           {!isDemo && (
             <button type="button" className="btn" onClick={() => setPasskeyPanelOpen(true)} aria-haspopup="dialog">
               <Icon name="key" /><span className="btn-label">البصمة</span>
