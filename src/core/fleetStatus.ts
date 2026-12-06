@@ -86,13 +86,19 @@ export function summarize(rows: ProgramRow[], reason: string | null = null): Sum
   return { bad, warn, tone: 'ok', headline: rows.length ? 'كل البرامج تعمل' : 'لا توجد برامج بعد', buttonLabel: null, reason: null };
 }
 
-/** «آخر فحص» from the newest GitHub-verified timestamp in the fleet. */
-export function lastCheckLabel(platforms: PlatformRecord[], now = Date.now()): string {
+/** The newest GitHub-verified timestamp in the fleet (ms), or null when nothing was verified yet. */
+export function lastVerifiedAt(platforms: PlatformRecord[]): number | null {
   const times = platforms.filter(isInFleet)
     .filter(p => p.connectionVerified && p.dataIntegrity === 'Live')
     .map(p => Date.parse(p.lastVerifiedTimestamp)).filter(Number.isFinite);
-  if (!times.length) return 'لم يُفحص بعد';
-  const minutes = Math.max(0, Math.round((now - Math.max(...times)) / 60_000));
+  return times.length ? Math.max(...times) : null;
+}
+
+/** «آخر فحص» from the newest GitHub-verified timestamp in the fleet. */
+export function lastCheckLabel(platforms: PlatformRecord[], now = Date.now()): string {
+  const last = lastVerifiedAt(platforms);
+  if (last === null) return 'لم يُفحص بعد';
+  const minutes = Math.max(0, Math.round((now - last) / 60_000));
   if (minutes < 1) return 'آخر فحص: الآن';
   if (minutes < 60) return 'آخر فحص: قبل ' + (minutes === 1 ? 'دقيقة' : minutes === 2 ? 'دقيقتين' : minutes <= 10 ? minutes + ' دقائق' : minutes + ' دقيقة');
   const hours = Math.round(minutes / 60);
