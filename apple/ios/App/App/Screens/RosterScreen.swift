@@ -104,6 +104,7 @@ struct RosterScreen: View {
                                 Text(label(f)).font(.subheadline.weight(.semibold))
                                 Text(verbatim: String(n)).font(.footnote.monospacedDigit().weight(.bold))
                             }
+                            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 12).frame(minHeight: 44)
                             .foregroundStyle(filter == f ? Color.white : (tone(f).map(OColor.ink) ?? KitTheme.textPrimary))
                             .background(Capsule().fill(filter == f ? (tone(f).map(OColor.edgeDeep) ?? KitTheme.brand) : KitTheme.surface))
