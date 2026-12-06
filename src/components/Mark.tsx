@@ -44,7 +44,7 @@ export function LoginArt() {
   );
 }
 
-export type IconName = 'refresh' | 'bell' | 'logout' | 'copy' | 'spark' | 'plus' | 'calendar' | 'play' | 'tap' | 'check' | 'close' | 'key';
+export type IconName = 'refresh' | 'bell' | 'logout' | 'copy' | 'spark' | 'plus' | 'calendar' | 'play' | 'tap' | 'check' | 'close' | 'key' | 'sun' | 'moon' | 'auto';
 
 /** Small line icons beside short labels. Decorative only: the label next to each icon stays the accessible name. */
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
@@ -61,6 +61,9 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     check: <path d="m5.5 12.5 4.2 4.2 8.8-9.2" />,
     close: <><path d="M6.5 6.5l11 11" /><path d="M17.5 6.5l-11 11" /></>,
     key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2" /></>,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+    moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />,
+    auto: <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></>,
   };
   return (
     <svg className={'ico ico-' + name} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>

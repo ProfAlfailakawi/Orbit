@@ -7,8 +7,23 @@
     <meta name="apple-itunes-app" content="app-id=6834584314" />
     <title>أوربت</title>
     <meta name="description" content="أوربت: مراقبة برامجك في صفحة واحدة، وأي مشكلة تنسخها لكلود بضغطة." />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131a33" media="(prefers-color-scheme: dark)" />
+    <!-- المظهر قبل أول رسم: «تلقائي» يتبع الجهاز، أو «نهاري»/«ليلي» إن اختارهما المستخدم (src/lib/theme.ts، المفتاح orbit.theme). -->
+    <script>
+      (function () {
+        var pref = 'auto';
+        try { var v = localStorage.getItem('orbit.theme'); if (v === 'light' || v === 'dark') pref = v; } catch (e) {}
+        var dark = pref === 'dark' || (pref === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.setAttribute('data-theme', dark ? 'dark' : 'light');
+        root.setAttribute('data-theme-pref', pref);
+        root.style.colorScheme = dark ? 'dark' : 'light';
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? '#131a33' : '#ffffff');
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="أوربت" />

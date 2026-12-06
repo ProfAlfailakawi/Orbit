@@ -109,7 +109,7 @@ for (const file of ZONE_FILES) {
 
 test('Duo widget corner: the zone variables live in the root tokens, are 0 by default and never use inline-end', () => {
   const css = read('src/app.css');
-  const root = css.slice(css.indexOf(':root {'), css.indexOf('@media (prefers-color-scheme: dark)'));
+  const root = css.slice(css.indexOf(':root {'), css.indexOf('html[data-theme="dark"] {'));
   for (const v of ['--duo-widget-w: 0px', '--duo-widget-gap: 0px', '--duo-widget-h: 0px']) assert.ok(root.includes(v), `${v} missing from :root`);
   assert.match(css, /--duo-widget-h: clamp\(64px, 31vh, 270px\)/);
   assert.ok(!/duo-cutout/.test(css + read('public/updating.html') + read('public/privacy-policy.html')), 'the old 116px keep-out variables must be gone');
