@@ -517,6 +517,14 @@ struct OBanners: View {
             if !data.online {
                 OBanner(message: ot("لا يوجد اتصال بالإنترنت. المعروض آخر ما وصل.", "No internet connection. What you see is the last that arrived."), tone: KitTheme.warning, symbol: "wifi.slash")
             }
+            // The last reading of the state failed while the device itself is online (the server is down or refused): what is shown is old.
+            if data.loaded, data.online, let err = data.stateError {
+                OBanner(message: err == .offline
+                        ? ot("تعذّر الوصول إلى الخادم الآن. المعروض آخر ما وصل.", "The server cannot be reached right now. What you see is the last that arrived.")
+                        : ot("تعذّر على الخادم إعطاء الحالة الآن (الرمز \(data.stateErrorStatus.map(String.init) ?? "—")). المعروض آخر ما وصل.",
+                             "The server could not give the state right now (code \(data.stateErrorStatus.map(String.init) ?? "—")). What you see is the last that arrived."),
+                        tone: KitTheme.warning, symbol: "icloud.slash")
+            }
             if let w = data.watch, w.stale {
                 OBanner(message: ot("المراقبة التلقائية صامتة منذ \(OPhrase.span(minutes: w.minutes))، فقد لا تصلك التنبيهات. افحص جدولة GitHub Actions.",
                                     "The automatic watch has been silent for \(OPhrase.span(minutes: w.minutes, english: true)), so alerts may not arrive. Check the GitHub Actions schedule."),

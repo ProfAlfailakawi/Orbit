@@ -149,7 +149,7 @@ struct OrbitScreen: View {
             Label(done ? ot("نُسخ — الصقه في كلود", "Copied — paste it into Claude") : label, systemImage: done ? "checkmark" : "doc.on.doc")
                 .font(.headline).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent).tint(done ? KitTheme.success : KitTheme.brand).controlSize(.large)
+        .buttonStyle(.borderedProminent).tint(done ? OColor.edgeDeep(.ok) : KitTheme.brand).controlSize(.large)
         .disabled(busy)
         .accessibilityHint(ot("ينسخ نصًّا جاهزًا للصقه في كلود", "Copies a ready text to paste into Claude"))
     }
@@ -200,7 +200,7 @@ struct OrbitScreen: View {
                 .buttonStyle(.bordered).tint(OColor.hero(.ok)).disabled(explaining)
                 .accessibilityLabel(ot("اشرح مشكلة: ", "Explain the problem of: ") + row.name)
             Button { copy(row.id) } label: { Label(done ? ot("نُسخ", "Copied") : ot("انسخ", "Copy"), systemImage: done ? "checkmark" : "doc.on.doc").font(.subheadline.weight(.semibold)) }
-                .buttonStyle(.borderedProminent).tint(done ? KitTheme.success : KitTheme.brand)
+                .buttonStyle(.borderedProminent).tint(done ? OColor.edgeDeep(.ok) : KitTheme.brand)
                 .accessibilityLabel(ot("انسخ مشكلة: ", "Copy the problem of: ") + row.name)
         }
         .controlSize(.regular)

@@ -302,7 +302,7 @@ struct ProgramSheet: View {
                     }
                 }
             } label: { Label(copied ? ot("نُسخ", "Copied") : ot("انسخ", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent).tint(copied ? KitTheme.success : KitTheme.brand).controlSize(.large).disabled(native.isBusy("copy-" + row.id))
+                .buttonStyle(.borderedProminent).tint(copied ? OColor.edgeDeep(.ok) : KitTheme.brand).controlSize(.large).disabled(native.isBusy("copy-" + row.id))
         }
     }
 }
@@ -397,7 +397,8 @@ struct AddProgramSheet: View {
         guard case .ok(let n, let l) = check else { KitHaptics.warning(); return }
         focus = nil
         Task {
-            let r = await native.perform(.add, argument: ["name": n, "link": l], silent: true)
+            // The web form caps the name at 100 characters (maxLength); the same here.
+            let r = await native.perform(.add, argument: ["name": String(n.prefix(100)), "link": l], silent: true)
             if r.ok {
                 resetting = true
                 name = ""; link = ""; touched = false
@@ -412,6 +413,7 @@ struct AddProgramSheet: View {
     private func remove(_ m: OMine) async {
         removing = nil
         let r = await native.remove(m.id)
+        if r.code == "busy" { return }   // a second tap while the first is in flight: the first one answers
         feedback = r.ok ? (ot("أُزيل البرنامج.", "The program was removed."), true) : (r.message ?? ot("تعذرت الإزالة الآن، حاول بعد قليل.", "Could not remove it now, try again shortly."), false)
     }
 }
