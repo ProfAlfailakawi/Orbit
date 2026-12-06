@@ -9,7 +9,7 @@ import { forgetDemoId, readDemoId, rememberDemoId } from './core/demoTransport';
 import { isReviewDemoAccessCode } from './shared/review-demo-entry';
 import { SERVER_BACK_EVENT } from './core/updatingNotice';
 import type { IncidentCaseFile, PlatformLifecycleState, PlatformRecord, RadarEvent } from './core/types';
-import { buildRows, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
+import { buildCopyText, buildRows, lastVerifiedAt, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
 import { tokenNotice } from './core/expiry';
 import { Dashboard, type Explanation, type Logos } from './components/Dashboard';
 import { Icon, Mark } from './components/Mark';
@@ -17,8 +17,11 @@ import { pushBlockedMessage, pushInstallMessage } from './lib/native';
 import PasskeyEntry, { rearmPasskeyAuto } from './components/PasskeyEntry';
 import PasskeyPanel from './components/PasskeyPanel';
 import { publishNativeNav } from './native/nativeNav';
+import { buildNativeData, clearNativeData, isNativeProgramId, publishNativeData, registerNativeActions, registerNativeRequest, type NativeAction, type NativeActionResult } from './native/nativeData';
+import { isNativeIOS } from './lib/native';
 import { autoRegisterNativePush, disablePush, enablePush, readPushDevices, readPushState, sendTestPush, type PushState } from './core/pushClient';
 import { devicesPhrase } from './lib/devicesPhrase';
+import { displayName } from './core/displayName';
 import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
 import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
 
@@ -45,6 +48,7 @@ const LOGIN_PLANETS = [
 const ORBIT_NATIVE_ITEMS = [
   { id: 'orbit', label: 'المدار', symbol: 'circle.circle', tab: true },
   { id: 'roster', label: 'برامجك', symbol: 'square.stack.3d.up', tab: true },
+  { id: 'account', label: 'الحساب', symbol: 'person.crop.circle', tab: true },
 ];
 
 export default function App() {
@@ -61,6 +65,9 @@ export default function App() {
   const [tokenExpiresAt, setTokenExpiresAt] = useState<string | null>(null);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  // What the last read of /api/state said, so the native screens never guess the reason (no connection ≠ the server refused).
+  const [stateLoaded, setStateLoaded] = useState(false);
+  const [stateError, setStateError] = useState<{ kind: 'offline' | 'server'; status: number | null } | null>(null);
   const [logos, setLogos] = useState<Logos>({});
   const [isDemo, setIsDemo] = useState(() => Boolean(readDemoId()));
   const [pushState, setPushState] = useState<PushState>('unsupported');
@@ -141,18 +148,27 @@ export default function App() {
   }, []);
 
   const fetchServerState = async () => {
+    let res: Response;
     try {
-      const res = await apiFetch('/api/state');
-      if (!res.ok) return;
+      res = await apiFetch('/api/state');
+    } catch {
+      // Offline: keep the last state on screen.
+      setStateError({ kind: 'offline', status: null });
+      return;
+    }
+    if (!res.ok) { setStateError({ kind: 'server', status: res.status }); return; }
+    try {
       const data = await res.json();
       setPlatforms(data.platforms);
       setEvents(data.events);
       setIncidents(data.incidents);
       if (typeof data.hasGithubTokenConfigured === 'boolean') setGithubTokenConfigured(data.hasGithubTokenConfigured);
       setTokenExpiresAt(typeof data.githubTokenExpiresAt === 'string' ? data.githubTokenExpiresAt : null);
+      setStateLoaded(true);
+      setStateError(null);
       return data as { platforms: PlatformRecord[] };
     } catch {
-      // Offline: keep the last state on screen.
+      setStateError({ kind: 'server', status: res.status });
     }
   };
 
@@ -452,6 +468,61 @@ export default function App() {
     };
     publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
+
+  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.
+  const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
+  useEffect(() => {
+    if (!isNativeIOS()) return;
+    if (isLocked) { clearNativeData(); return; }
+    publishNativeData(buildNativeData({
+      demo: isDemo, locale: document.documentElement.lang || 'ar', loaded: stateLoaded,
+      stateError: stateError?.kind ?? null, stateErrorStatus: stateError?.status ?? null,
+      rows, summary, lastCheckAt: lastVerifiedAt(platforms), watch, token: tokenWarning, tokenMissing: githubTokenConfigured === false,
+      online, syncing: isSyncing, banner: syncBanner, mine, push: { state: pushState, devices: pushDevices }, themePref,
+    }));
+  }, [isLocked, isDemo, stateLoaded, stateError, rows, summary, platforms, watch, tokenWarning, githubTokenConfigured, online, isSyncing, syncBanner, mine, pushState, pushDevices, themePref]);
+
+  const nativeRef = useRef<{ locked: boolean; demo: boolean; run: (name: NativeAction, arg: unknown) => Promise<NativeActionResult> }>({ locked: true, demo: false, run: async () => ({ ok: false }) });
+  nativeRef.current = {
+    locked: isLocked,
+    demo: isDemo,
+    run: async (name, arg) => {
+      switch (name) {
+        case 'refresh': if (isSyncing) return { ok: false, code: 'busy' }; await handleSync(); return { ok: true };
+        case 'add': {
+          const a = (arg ?? {}) as { name?: unknown; link?: unknown };
+          try { return { ok: true, message: await handleAdd(String(a.name ?? ''), String(a.link ?? '')) }; }
+          catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذر إضافة البرنامج.' }; }
+        }
+        case 'remove': {
+          if (!isNativeProgramId(arg) || !mine.some(m => m.id === arg)) return { ok: false, code: 'not-allowed' };
+          try { await handleRemove(arg); return { ok: true }; }
+          catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذرت الإزالة الآن، حاول بعد قليل.' }; }
+        }
+        case 'copy': {
+          if (arg !== 'all' && !rows.some(r => r.platform.id === arg)) return { ok: false, code: 'not-allowed' };
+          return { ok: true, text: buildCopyText(rows, arg as string) };
+        }
+        case 'push': if (isDemo) return { ok: false, code: 'not-allowed' }; await handlePush(); return { ok: true };
+        case 'pushTest': if (isDemo) return { ok: false, code: 'not-allowed' }; if (testingPush) return { ok: false, code: 'busy' }; await handleTestPush(); return { ok: true };
+        case 'logout': handleLogout(); return { ok: true };
+        case 'theme': if (arg !== 'auto' && arg !== 'light' && arg !== 'dark') return { ok: false, code: 'not-allowed' }; chooseTheme(arg); return { ok: true };
+        case 'passkeys': if (isDemo) return { ok: false, code: 'not-allowed' }; setPasskeyPanelOpen(true); return { ok: true };
+      }
+    },
+  };
+  useEffect(() => {
+    if (!isNativeIOS()) return;
+    const offActions = registerNativeActions(async (name, arg) => (nativeRef.current.locked ? { ok: false, code: 'signed-out' } : nativeRef.current.run(name, arg)));
+    // Pure server reads (logos, the weekly report, «اشرح») travel through the page's own apiFetch: its Bearer token or demo header, never Swift's.
+    const offRequest = registerNativeRequest(async ({ method, path, body }) => {
+      if (nativeRef.current.locked) return { status: 401, type: 'application/json', text: JSON.stringify({ error: 'signed-out' }) };
+      if (nativeRef.current.demo && path.startsWith('/api/weekly-report')) return { status: 403, type: 'application/json', text: JSON.stringify({ error: 'NATIVE_REQUEST_NOT_ALLOWED' }) };
+      const res = await apiFetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body || undefined });
+      return { status: res.status, type: res.headers.get('content-type') || 'application/json', text: await res.text() };
+    });
+    return () => { offActions(); offRequest(); };
+  }, []);
 
   if (isLocked && !sessionChecked) {
     return <div className="login-wrap boot-wait" dir="rtl" role="status" aria-live="polite">جارٍ التحميل…</div>;

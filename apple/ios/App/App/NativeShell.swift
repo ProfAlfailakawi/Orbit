@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 import WebKit
 import CoreSpotlight
@@ -97,8 +98,15 @@ final class ShellModel: ObservableObject {
 
     // MARK: Web → native
 
+    /// The page publishes a destination called «account» (the native «الحساب» screen); the web's own account sheet is the fallback.
+    var hasAccountDestination: Bool { destinations.contains { $0.id == "account" } }
+
     func receive(_ body: Any) {
         guard let dict = body as? [String: Any] else { return }
+        if (dict["kind"] as? String) == "data" {
+            OrbitNative.shared.pull()
+            return
+        }
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
             #if DEBUG
@@ -124,6 +132,7 @@ final class ShellModel: ObservableObject {
         if a != active { active = a }
         if !wasSignedIn && signedIn {
             pageReady = true
+            OrbitNative.shared.noteSignedIn()
             let queue = pending
             pending = []
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { queue.forEach { $0() } }
@@ -289,6 +298,13 @@ enum ShellScript {
         post(JSON.parse(json));
       }
       function schedule() { if (!timer) timer = setTimeout(send, 80); }
+      // The page's snapshot for the native screens (src/native/nativeData.ts): only a ping is posted; the shell reads
+      // window.__nativeData itself, so a large reading never rides the message.
+      var dataTimer = 0;
+      function dataPing() {
+        if (dataTimer) return;
+        dataTimer = setTimeout(function () { dataTimer = 0; post({ kind: 'data' }); }, 150);
+      }
       function post(msg) { try { MH.nativeShell.postMessage(msg); } catch (e) {} }
       function watchReady() {
         var tries = 0;
@@ -313,6 +329,8 @@ enum ShellScript {
         ensureStyle();
         place('__PLACEMENT__');
         window.addEventListener('native-nav', schedule);
+        window.addEventListener('native-data', dataPing);
+        if (window.__nativeData) dataPing();
         window.addEventListener('storage', schedule);
         schedule();
         watchReady();
@@ -482,6 +500,7 @@ enum ShellSymbols {
 
 struct ShellRoot: View {
     @ObservedObject var model: ShellModel
+    @ObservedObject private var native = OrbitNative.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var curtain = true
@@ -507,8 +526,9 @@ struct ShellRoot: View {
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
-        .environment(\.layoutDirection, .rightToLeft)
-        .environment(\.locale, Locale(identifier: "ar"))
+        .orbitOverlays()
+        .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
+        .environment(\.locale, OrbitLocale.locale(english: native.english))
     }
 
     private func lift(after delay: Double) {
@@ -545,16 +565,18 @@ struct TabsShell: View {
     var body: some View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
-                WebSlot(placement: .tabs, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                OrbitContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
             }
-            MoreView(model: model, path: $morePath)
-                .tabItem { Label("المزيد", systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
-                .tag(ShellScript.moreID)
-                .badge(model.moreItems.reduce(0) { $0 + $1.badge })
+            // «المزيد» only when there is something in it: the native account screen replaces the web account row.
+            if !model.moreItems.isEmpty || model.canSearch || !model.hasAccountDestination {
+                MoreView(model: model, path: $morePath)
+                    .tabItem { Label("المزيد", systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
+                    .tag(ShellScript.moreID)
+                    .badge(model.moreItems.reduce(0) { $0 + $1.badge })
+            }
         }
         .onAppear { if selection.isEmpty { selection = model.tabs.first?.id ?? "" }; follow(model.active) }
         .onReceive(model.$active) { follow($0) }
@@ -609,6 +631,7 @@ struct MoreView: View {
                         }
                     }
                 }
+                if !model.hasAccountDestination {
                 Section {
                     NavigationLink(value: ShellScript.accountID) {
                         ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
@@ -616,11 +639,11 @@ struct MoreView: View {
                 } footer: {
                     Text("البصمة والخروج — كما في شريط أوربت العلوي.")
                 }
+                }
             }
             .navigationTitle("المزيد")
             .navigationDestination(for: String.self) { id in
-                WebSlot(placement: .stack, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                OrbitContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
                     .navigationBarTitleDisplayMode(.inline)
                     .onAppear {
@@ -686,6 +709,7 @@ private struct GlassCircle: ViewModifier {
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
+    @ObservedObject private var native = OrbitNative.shared
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var hingeSidebarWidth: CGFloat?
     @State private var width: CGFloat = 0
@@ -705,9 +729,11 @@ struct SplitShell: View {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
                     }
                 }
-                Section {
-                    ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
-                        .tag(Optional(ShellScript.accountID))
+                if !model.hasAccountDestination {
+                    Section {
+                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
+                            .tag(Optional(ShellScript.accountID))
+                    }
                 }
             }
             .navigationTitle(ShellBrand.name)
@@ -723,11 +749,11 @@ struct SplitShell: View {
         } detail: {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
-            WebSlot(placement: .split)
-                .ignoresSafeArea(edges: .vertical)
-                .toolbar(.hidden, for: .navigationBar)
+            OrbitContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: .vertical)
                 .overlay(alignment: .bottom) {
-                    if visibility == .detailOnly {
+                    // Only over the web page: a native screen has its own navigation bar, with the system's sidebar button
+                    // (a lifted web twin has none, so the button stays for it, also on an iPad held upright).
+                    if visibility == .detailOnly && !native.showsNative(for: model.active) {
                         SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
                             .padding(16)
                             .transition(.scale.combined(with: .opacity))
@@ -841,9 +867,15 @@ final class ShellHostingController: UIHostingController<ShellRoot> {
     }
     @MainActor required dynamic init?(coder: NSCoder) { fatalError() }
 
+    private var english: AnyCancellable?
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.semanticContentAttribute = .forceRightToLeft
+        // English pages (and only those) lay the native chrome out left to right.
+        english = OrbitNative.shared.$english.sink { [weak self] en in
+            self?.view.semanticContentAttribute = en ? .forceLeftToRight : .forceRightToLeft
+        }
         view.backgroundColor = UIColor(named: "ShellBackground") ?? .systemBackground
     }
 }
@@ -870,8 +902,10 @@ enum ShellMenu {
                                       action: #selector(AppDelegate.shellOpen(_:)), input: "k",
                                       modifierFlags: .command, propertyList: ShellScript.searchID))
         }
-        tools.append(UICommand(title: "الحساب والإعدادات", image: UIImage(systemName: "person.crop.circle"),
-                               action: #selector(AppDelegate.shellOpen(_:)), propertyList: ShellScript.accountID))
+        if !model.hasAccountDestination {
+            tools.append(UICommand(title: "الحساب والإعدادات", image: UIImage(systemName: "person.crop.circle"),
+                                   action: #selector(AppDelegate.shellOpen(_:)), propertyList: ShellScript.accountID))
+        }
         let menu = UIMenu(title: "انتقال", identifier: identifier, children: [
             UIMenu(options: .displayInline, children: items),
             UIMenu(options: .displayInline, children: tools)
