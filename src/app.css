@@ -1032,7 +1032,7 @@ html[data-theme="light"] .login-space .login .error { color: var(--bad-ink); }
 html[data-theme="light"] .login-space .theme-seg { border-top-color: rgba(40, 56, 120, .12); }
 .theme-seg-label { font-size: var(--fs-sm); font-weight: 600; color: var(--sp-muted, var(--muted)); }
 .theme-seg-options { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(127, 140, 180, .14); border: 1px solid rgba(127, 140, 180, .22); }
-.theme-seg-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--sp-ink, var(--ink)); font-size: var(--fs-sm); font-weight: 600; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
+.theme-seg-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--sp-ink, var(--ink)); font-size: var(--fs-sm); font-weight: 600; transition: background .2s ease, color .2s ease, box-shadow .2s ease; }
 .theme-seg-btn .ico { opacity: .8; }
 .theme-seg-btn.is-active { background: #ffffff; color: #0f1a36; box-shadow: 0 2px 8px -3px rgba(16, 22, 47, .35); }
 html[data-theme="dark"] .theme-seg-btn.is-active { background: #e8ecf7; color: #0b1226; }
@@ -1061,3 +1061,6 @@ html[data-theme="dark"] .detail-bad .detail-info span, html[data-theme="dark"] .
   .theme-seg-btn { padding-inline: 8px; gap: 4px; }
   .theme-seg-btn .ico { display: none; }
 }
+
+/* Session check in flight: a calm centred line instead of a flash of the sign-in form. */
+.boot-wait { display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); }
