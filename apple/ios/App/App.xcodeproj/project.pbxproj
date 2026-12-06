@@ -30,6 +30,11 @@
 		7803254EA2F36CD8DD60488F /* KitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFCDDA58F07BD28491C89DDC /* KitStore.swift */; };
 		84DA826C63D423C25A7F3167 /* KitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4CD13E3F6DFE12DE6CFCBA /* KitTheme.swift */; };
 		3FF94ACCF34132105FF0F1E2 /* OrbitModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39FD24BB734DF3DC28C3E305 /* OrbitModels.swift */; };
+		E614E5B6046027E1C6079BF1 /* OrbitNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = A716991783E66FA0D9665DA4 /* OrbitNative.swift */; };
+		2541A1A23B9CBE83740F5E19 /* OrbitUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40FAC60555A222A6BDB0163B /* OrbitUI.swift */; };
+		29C76F20176A9E4F40322F20 /* OrbitScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F59C69F198CA4A81147BE4AD /* OrbitScreen.swift */; };
+		A5D2F5698523F003D069E5D1 /* RosterScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB4CCF484B94FBE34B4578C4 /* RosterScreen.swift */; };
+		C797E0485603904B5ACDA06A /* AccountScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44DB84DB93880AC0EE4BF72 /* AccountScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -59,6 +64,11 @@
 		CFCDDA58F07BD28491C89DDC /* KitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitStore.swift; sourceTree = "<group>"; };
 		0E4CD13E3F6DFE12DE6CFCBA /* KitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitTheme.swift; sourceTree = "<group>"; };
 		39FD24BB734DF3DC28C3E305 /* OrbitModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitModels.swift; sourceTree = "<group>"; };
+		A716991783E66FA0D9665DA4 /* OrbitNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitNative.swift; sourceTree = "<group>"; };
+		40FAC60555A222A6BDB0163B /* OrbitUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitUI.swift; sourceTree = "<group>"; };
+		F59C69F198CA4A81147BE4AD /* OrbitScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitScreen.swift; sourceTree = "<group>"; };
+		EB4CCF484B94FBE34B4578C4 /* RosterScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RosterScreen.swift; sourceTree = "<group>"; };
+		B44DB84DB93880AC0EE4BF72 /* AccountScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -133,6 +143,11 @@
 			isa = PBXGroup;
 			children = (
 				1E22AEDB55AB812C457E8E27 /* Logic */,
+				A716991783E66FA0D9665DA4 /* OrbitNative.swift */,
+				40FAC60555A222A6BDB0163B /* OrbitUI.swift */,
+				F59C69F198CA4A81147BE4AD /* OrbitScreen.swift */,
+				EB4CCF484B94FBE34B4578C4 /* RosterScreen.swift */,
+				B44DB84DB93880AC0EE4BF72 /* AccountScreen.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -242,6 +257,11 @@
 				7803254EA2F36CD8DD60488F /* KitStore.swift in Sources */,
 				84DA826C63D423C25A7F3167 /* KitTheme.swift in Sources */,
 				3FF94ACCF34132105FF0F1E2 /* OrbitModels.swift in Sources */,
+				E614E5B6046027E1C6079BF1 /* OrbitNative.swift in Sources */,
+				2541A1A23B9CBE83740F5E19 /* OrbitUI.swift in Sources */,
+				29C76F20176A9E4F40322F20 /* OrbitScreen.swift in Sources */,
+				A5D2F5698523F003D069E5D1 /* RosterScreen.swift in Sources */,
+				C797E0485603904B5ACDA06A /* AccountScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
