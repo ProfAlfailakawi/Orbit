@@ -50,6 +50,8 @@ const ORBIT_NATIVE_ITEMS = [
 export default function App() {
   const online = useOnline();
   const [isLocked, setIsLocked] = useState(true);
+  // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [platforms, setPlatforms] = useState<PlatformRecord[]>([]);
@@ -262,7 +264,7 @@ export default function App() {
         clearOrbitSessionToken();
         if (readDemoId()) { forgetDemoId(); setIsDemo(false); } // demo expired or switched off
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setSessionChecked(true));
   }, []);
 
   // No visible demo button: the isolated demo opens only when the reserved reviewer code is typed in the login field.
@@ -446,10 +448,14 @@ export default function App() {
       const target = id === 'roster' ? document.querySelector('.roster') : null;
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
-      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
     };
-    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref }, { open: jump, account: isDemo ? undefined : () => setPasskeyPanelOpen(true) });
+    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
+
+  if (isLocked && !sessionChecked) {
+    return <div className="login-wrap boot-wait" dir="rtl" role="status" aria-live="polite">جارٍ التحميل…</div>;
+  }
 
   if (isLocked) {
     return (
