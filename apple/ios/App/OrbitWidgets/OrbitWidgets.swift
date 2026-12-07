@@ -1,9 +1,15 @@
 import WidgetKit
 import SwiftUI
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 @main
 struct OrbitWidgetsBundle: WidgetBundle {
-    var body: some Widget { OrbitStatusWidget() }
+    var body: some Widget {
+        OrbitStatusWidget()
+        if #available(iOS 16.2, *) { OrbitIncidentLiveActivity() }
+    }
 }
 
 struct OrbitEntry: TimelineEntry {
@@ -143,3 +149,172 @@ struct OrbitStatusView: View {
         }
     }
 }
+
+
+// MARK: - Live Activity and Dynamic Island: an open incident
+//
+// The Lock Screen card is always the app's own dark field (dark tint, light ink: contrast holds in light and dark mode, and the
+// Dynamic Island is black anyway). Counts only. Layout follows the text size: a ring beside the words, or stacked at accessibility sizes.
+
+#if canImport(ActivityKit)
+@available(iOS 16.2, *)
+struct OrbitIncidentLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: OrbitIncidentAttributes.self) { context in
+            OrbitIncidentLockScreen(state: context.state, stale: context.isStale)
+                .activityBackgroundTint(OrbitPalette.ground)
+                .activitySystemActionForegroundColor(OrbitPalette.ink)
+                .widgetURL(OrbitLink.url("roster"))
+        } dynamicIsland: { context in
+            let s = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    OrbitRing(state: s).frame(width: 46, height: 46).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    OrbitSince(state: s).font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit())
+                        .foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s))).padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(OrbitLivePhrase.headline(bad: s.bad, recovered: s.recovered, english: s.english))
+                        .font(.headline).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 6) {
+                        OrbitBar(state: s)
+                        Text(OrbitLivePhrase.detail(working: s.working, total: s.total, english: s.english))
+                            .font(.caption.weight(.medium)).foregroundStyle(OrbitPalette.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .environment(\.layoutDirection, s.english ? .leftToRight : .rightToLeft)
+                }
+            } compactLeading: {
+                Image(systemName: OrbitIncidentLook.symbol(s)).foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
+            } compactTrailing: {
+                Text(verbatim: s.recovered ? "✓" : String(s.bad)).font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
+                    .foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
+            } minimal: {
+                Image(systemName: OrbitIncidentLook.symbol(s)).foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
+            }
+            .keylineTint(OrbitPalette.indigo)
+            .widgetURL(OrbitLink.url("roster"))
+        }
+    }
+}
+
+enum OrbitIncidentLook {
+    static func tone(_ s: OrbitIncidentState) -> String { s.recovered ? "ok" : "bad" }
+    static func symbol(_ s: OrbitIncidentState) -> String { s.recovered ? "checkmark.circle.fill" : "exclamationmark.octagon.fill" }
+}
+
+/// Time since the app first saw the incident. Latin digits whatever the language; counts up.
+@available(iOS 16.1, *)
+struct OrbitSince: View {
+    let state: OrbitIncidentState
+    var body: some View {
+        Group {
+            if state.recovered { Image(systemName: "checkmark") }
+            else { Text(timerInterval: state.since...state.since.addingTimeInterval(24 * 3600), pauseTime: nil, countsDown: false, showsHours: false) }
+        }
+        .multilineTextAlignment(.trailing)
+        .environment(\.locale, Locale(identifier: "en_US"))
+        .environment(\.layoutDirection, .leftToRight)
+        .frame(maxWidth: 76, alignment: .trailing)
+    }
+}
+
+/// The orbit: a ring of the programs that work, the count of those that are down in the middle.
+@available(iOS 16.1, *)
+struct OrbitRing: View {
+    let state: OrbitIncidentState
+    var body: some View {
+        let share = state.total > 0 ? Double(state.working) / Double(state.total) : 0
+        ZStack {
+            Circle().stroke(OrbitPalette.bad.opacity(0.35), lineWidth: 5)
+            Circle().trim(from: 0, to: share).stroke(OrbitPalette.ok, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+            if state.recovered { Image(systemName: "checkmark").font(.headline.weight(.bold)).foregroundStyle(OrbitPalette.ok) }
+            else { Text(verbatim: String(state.bad)).font(.system(.headline, design: .rounded).weight(.heavy).monospacedDigit()).foregroundStyle(OrbitPalette.bad).minimumScaleFactor(0.6) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english))
+    }
+}
+
+/// Working / slow / down, as one segmented bar (left to right in both languages: it is a chart, not text).
+@available(iOS 16.1, *)
+struct OrbitBar: View {
+    let state: OrbitIncidentState
+    var body: some View {
+        let total = max(1, state.working + state.warn + state.bad)
+        GeometryReader { g in
+            HStack(spacing: 2) {
+                seg(OrbitPalette.ok, state.working, total, g.size.width)
+                seg(OrbitPalette.warn, state.warn, total, g.size.width)
+                seg(OrbitPalette.bad, state.bad, total, g.size.width)
+            }
+        }
+        .frame(height: 6)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+    @ViewBuilder private func seg(_ c: Color, _ n: Int, _ total: Int, _ w: CGFloat) -> some View {
+        if n > 0 { Capsule().fill(c).frame(width: max(6, (w - 4) * CGFloat(n) / CGFloat(total))) }
+    }
+}
+
+@available(iOS 16.1, *)
+struct OrbitIncidentLockScreen: View {
+    let state: OrbitIncidentState
+    let stale: Bool
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var en: Bool { state.english }
+    private func say(_ ar: String, _ e: String) -> String { en ? e : ar }
+    private var tint: Color { OrbitPalette.tone(OrbitIncidentLook.tone(state)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(say("أوربت", "Orbit"), systemImage: "circle.circle").font(.caption.weight(.bold)).foregroundStyle(OrbitPalette.muted)
+                Spacer(minLength: 4)
+                if stale && !state.recovered {
+                    Text(say("قراءة قديمة", "Old reading")).font(.caption2.weight(.semibold)).foregroundStyle(OrbitPalette.warn)
+                }
+            }
+            if type.isAccessibilitySize { stacked } else { row }
+            OrbitBar(state: state)
+        }
+        .padding(14)
+        .foregroundStyle(OrbitPalette.ink)
+        .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
+        .environment(\.dynamicTypeSize, min(type, .accessibility2))
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: en))
+                .font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(2).minimumScaleFactor(0.8)
+            Text(OrbitLivePhrase.detail(working: state.working, total: state.total, english: en))
+                .font(.caption.weight(.medium)).foregroundStyle(OrbitPalette.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            OrbitRing(state: state).frame(width: 52, height: 52)
+            words.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 2) {
+                OrbitSince(state: state).font(.system(.title3, design: .rounded).weight(.bold).monospacedDigit()).foregroundStyle(tint)
+                if !state.recovered { Text(say("منذ أول رصد", "since seen")).font(.caption2).foregroundStyle(OrbitPalette.muted).lineLimit(1).minimumScaleFactor(0.7) }
+            }
+        }
+    }
+
+    /// Accessibility text sizes: the ring leaves, everything reads top to bottom.
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            words
+            OrbitSince(state: state).font(.system(.headline, design: .rounded).weight(.bold).monospacedDigit()).foregroundStyle(tint)
+        }
+    }
+}
+#endif

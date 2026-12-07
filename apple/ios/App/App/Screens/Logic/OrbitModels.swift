@@ -182,6 +182,29 @@ struct OActionResult: Equatable {
         guard let d = raw as? [String: Any] else { return OActionResult(ok: false, code: "failed") }
         return OActionResult(ok: (d["ok"] as? Bool) ?? false, code: d["code"] as? String, message: d["message"] as? String, text: d["text"] as? String)
     }
+
+    /// The words a person sees when an action did not go through: never a bare code such as `not-allowed` or `NATIVE_REQUEST_FAILED`.
+    /// The page's own sentence wins when it is one in the screen's language; otherwise the code is mapped, and an unknown code
+    /// falls back to the general line.
+    func friendly(english: Bool) -> String {
+        func say(_ ar: String, _ en: String) -> String { english ? en : ar }
+        if let m = message?.trimmingCharacters(in: .whitespacesAndNewlines), !m.isEmpty {
+            let arabic = m.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+            // One word of ASCII with a separator, or in capitals, is a code, not a sentence (`not-allowed`, `NOT_FOUND`).
+            let bare = !m.contains(where: \.isWhitespace) && m.allSatisfy(\.isASCII) && (m.contains(where: { "_-:".contains($0) }) || m == m.uppercased())
+            if !bare, arabic != english { return m }
+        }
+        switch (code ?? "").lowercased() {
+        case "busy": return say("الإجراء السابق ما زال يعمل. انتظر لحظة.", "The previous action is still running. Wait a moment.")
+        case "not-allowed", "native_request_not_allowed":
+            return say("هذا الإجراء غير متاح من هذه الشاشة. افتح الصفحة وأعد المحاولة.", "This action is not available from this screen. Open the page and try again.")
+        case "unauthorized", "forbidden", "session":
+            return say("انتهت الجلسة. ادخل مرة أخرى.", "Your session ended. Sign in again.")
+        case "offline", "timeout", "native_request_failed":
+            return say("تعذّر الوصول إلى الصفحة الآن. تحقق من الاتصال وأعد المحاولة.", "Could not reach the page right now. Check the connection and try again.")
+        default: return say("تعذّر إكمال الإجراء.", "Could not complete the action.")
+        }
+    }
 }
 
 /// The routes the page lets a native screen read (src/native/nativeData.ts ALLOWED). Same shapes the web accepts:
