@@ -58,7 +58,7 @@ final class KitResource<T: Codable>: ObservableObject {
         } catch is CancellationError {
             return
         } catch {
-            if state.value == nil { state = .failed(.server(0, error.localizedDescription)) }
+            if state.value == nil { state = .failed(.server(0, nil)) }
         }
     }
 }
@@ -117,9 +117,20 @@ struct KitEmptyView: View {
     var message: String?
     var actionTitle: String?
     var action: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
     var body: some View {
         VStack(spacing: KitTheme.Space.m) {
-            Image(systemName: symbol).font(.system(size: 38, weight: .light)).foregroundStyle(KitTheme.accent.opacity(0.8))
+            // A soft halo behind the symbol: depth without colour noise. It settles in once; with Reduce Motion it is simply there.
+            ZStack {
+                Circle().fill(RadialGradient(colors: [KitTheme.accent.opacity(0.16), KitTheme.accent.opacity(0.03)], center: .center, startRadius: 2, endRadius: 56))
+                Circle().strokeBorder(KitTheme.accent.opacity(0.16), lineWidth: 1)
+                Image(systemName: symbol).font(.system(size: 38, weight: .light)).foregroundStyle(KitTheme.accent.opacity(0.85))
+            }
+            .frame(width: 96, height: 96)
+            .scaleEffect(appeared || reduceMotion ? 1 : 0.92).opacity(appeared || reduceMotion ? 1 : 0)
+            .onAppear { withAnimation(.easeOut(duration: 0.45)) { appeared = true } }
+            .accessibilityHidden(true)
             Text(title).font(KitTheme.headline()).multilineTextAlignment(.center)
             if let message { Text(message).font(.subheadline).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.center) }
             if let actionTitle, let action {

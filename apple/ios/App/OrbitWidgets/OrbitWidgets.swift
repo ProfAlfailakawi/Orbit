@@ -74,15 +74,15 @@ struct OrbitStatusView: View {
         .fieldBackground(family)
     }
 
-    private var inline: some View {
-        if let b = entry.briefing { Text(b.headline) } else { Text(name) }
+    @ViewBuilder private var inline: some View {
+        if let b = entry.briefing { Text(b.headline).privacySensitive() } else { Text(name) }
     }
 
     private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Text("\((entry.briefing?.bad ?? 0) + (entry.briefing?.warn ?? 0))").font(.title3.weight(.bold).monospacedDigit())
+                Text("\((entry.briefing?.bad ?? 0) + (entry.briefing?.warn ?? 0))").font(.title3.weight(.bold).monospacedDigit()).privacySensitive()
                 Image(systemName: symbol).font(.caption2)
             }
         }
@@ -92,8 +92,8 @@ struct OrbitStatusView: View {
         VStack(alignment: .leading, spacing: 2) {
             if let b = entry.briefing {
                 Text(name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(b.headline).font(.headline).lineLimit(2)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1) }
+                Text(b.headline).font(.headline).lineLimit(2).privacySensitive()
+                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1).privacySensitive() }
             } else { Text(say("افتح أوربت", "Open Orbit")).font(.headline) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,8 +104,8 @@ struct OrbitStatusView: View {
             Label(name, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(entry.briefing?.tone ?? "none"))
             Spacer(minLength: 0)
             if let b = entry.briefing {
-                Text(b.headline).font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(3)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2) }
+                Text(b.headline).font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(3).privacySensitive()
+                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
             } else { Text(say("افتح أوربت", "Open Orbit")).font(.headline).foregroundStyle(OrbitPalette.ink) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -117,12 +117,12 @@ struct OrbitStatusView: View {
                 Label(name, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(entry.briefing?.tone ?? "none"))
                 Spacer(minLength: 0)
                 if let b = entry.briefing {
-                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink).lineLimit(2)
+                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink).lineLimit(2).privacySensitive()
                     ForEach(Array(b.problems.prefix(3).enumerated()), id: \.offset) { _, p in
-                        Label(p.name, systemImage: "circle.fill").font(.caption).foregroundStyle(OrbitPalette.tone(p.tone)).lineLimit(1)
+                        Label(p.name, systemImage: "circle.fill").font(.caption).foregroundStyle(OrbitPalette.tone(p.tone)).lineLimit(1).privacySensitive()
                             .environment(\.layoutDirection, .leftToRight)
                     }
-                    if b.problems.isEmpty, !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2) }
+                    if b.problems.isEmpty, !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
                 } else { Text(say("افتح أوربت", "Open Orbit")).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -186,7 +186,9 @@ final class OrbitNative: ObservableObject {
             a.title = e.title
             a.contentDescription = e.detail.isEmpty ? (en ? "Orbit" : "أوربت") : e.detail
             a.keywords = [e.title, "Orbit", "أوربت"]
-            return CSSearchableItem(uniqueIdentifier: OrbitSpotlight.programPrefix + e.id, domainIdentifier: OrbitSpotlight.domain, attributeSet: a)
+            let item = CSSearchableItem(uniqueIdentifier: OrbitSpotlight.programPrefix + e.id, domainIdentifier: OrbitSpotlight.domain, attributeSet: a)
+            item.expirationDate = Date().addingTimeInterval(14 * 24 * 3600)   // a stale entry never outlives its reading
+            return item
         }
         let index = CSSearchableIndex.default()
         index.deleteSearchableItems(withDomainIdentifiers: [OrbitSpotlight.domain]) { _ in
