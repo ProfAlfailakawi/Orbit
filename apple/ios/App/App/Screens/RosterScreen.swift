@@ -109,7 +109,7 @@ struct RosterScreen: View {
                     if f == .all || n > 0 || filter == f {
                         Button { withAnimation(reduceMotion ? nil : KitMotion.quick) { filter = f }; KitHaptics.select() } label: {
                             HStack(spacing: 6) {
-                                if let t = tone(f) { Image(systemName: t.symbol).font(.system(size: 10, weight: .heavy)) }
+                                if let t = tone(f) { Image(systemName: t.symbol).font(.caption2.weight(.heavy)) }
                                 Text(label(f)).font(.subheadline.weight(.semibold))
                                 Text(verbatim: String(n)).font(.footnote.monospacedDigit().weight(.bold))
                             }
@@ -199,17 +199,19 @@ struct RosterRow: View {
     let row: ORow
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .headline) private var avatar: CGFloat = 44
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous)
         Button(action: action) {
             HStack(spacing: 12) {
                 ZStack(alignment: .bottomTrailing) {
-                    OAvatarView(row: row, size: 44)
+                    OAvatarView(row: row, size: min(avatar, 72))
                     OFlag(tone: row.tone, size: 18).offset(x: 4, y: 4)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: oIso(row.name)).font(.headline).foregroundStyle(KitTheme.textPrimary).lineLimit(1)
+                    Text(verbatim: oIso(row.name)).font(.headline).foregroundStyle(KitTheme.textPrimary).lineLimit(type.isAccessibilitySize ? 3 : 1)
                     Text(row.text).font(.subheadline).foregroundStyle(OColor.ink(row.tone)).fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                 }

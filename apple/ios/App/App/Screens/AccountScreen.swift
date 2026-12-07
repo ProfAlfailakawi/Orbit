@@ -7,6 +7,8 @@ struct AccountScreen: View {
     @ObservedObject private var native = OrbitNative.shared
     @Environment(\.oEnglish) private var en
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .title3) private var badge: CGFloat = 56
 
     var body: some View {
         OStack {
@@ -97,20 +99,22 @@ struct AccountScreen: View {
     }
 
     private func header(_ d: OData) -> some View {
-        HStack(spacing: 14) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             ZStack {
                 Circle().fill(LinearGradient(colors: [KitTheme.brand, Color(kitHex: "#6A3FE0")], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Image(systemName: d.demo ? "theatermasks.fill" : "person.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
+                Image(systemName: d.demo ? "theatermasks.fill" : "person.fill").font(.system(size: badge * 0.43, weight: .semibold)).foregroundStyle(.white)
             }
-            .frame(width: 56, height: 56)
+            .frame(width: badge, height: badge)
             .shadow(color: KitTheme.brand.opacity(0.35), radius: 10, y: 5)
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(d.demo ? ot("العرض التجريبي", "Demo mode") : ot("المشغّل", "Operator")).font(.title3.weight(.bold)).foregroundStyle(KitTheme.textPrimary)
                 Text(ot("\(d.rows.count) برنامجًا تحت المراقبة", "\(d.rows.count) programs under watch")).font(.footnote).foregroundStyle(KitTheme.textSecondary)
             }
-            Spacer(minLength: 0)
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(KitTheme.Space.l)
         .background(KitTheme.surface, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.7))
@@ -172,6 +176,6 @@ struct AccountScreen: View {
 
     private func sendTest() async {
         let r = await native.perform(.pushTest, key: "pushTest", silent: true)
-        if !r.ok, r.code != "busy" { native.show(OToast(message: r.message ?? ot("تعذر إرسال التنبيه التجريبي الآن.", "Could not send the test alert right now."), tone: .problem)) }
+        if !r.ok, r.code != "busy" { native.show(OToast(message: r.friendly(english: en), tone: .problem)) }
     }
 }

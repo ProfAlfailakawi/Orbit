@@ -4,6 +4,9 @@ import Combine
 import UIKit
 import CoreSpotlight
 import WidgetKit
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 // MARK: - أوربت's identity for the shared kit
 
@@ -172,6 +175,7 @@ final class OrbitNative: ObservableObject {
     private var lastSpotlight: [OrbitSpotlight.Entry] = []
 
     private func publishSystem(_ d: OData) {
+        OrbitLiveActivity.sync(with: d)
         if let b = OrbitBriefingBuild.make(from: d), !OrbitSpotlight.sameReading(b, lastBriefing) {
             lastBriefing = b
             OrbitShared.writeBriefing(b)
@@ -197,6 +201,7 @@ final class OrbitNative: ObservableObject {
     }
 
     private func clearSystem() {
+        OrbitLiveActivity.endAll()
         lastBriefing = nil
         lastSpotlight = []
         OrbitShared.clear()
@@ -335,7 +340,7 @@ final class OrbitNative: ObservableObject {
         }
         if result.ok { KitHaptics.success() } else if result.code != "busy" { KitHaptics.error() }
         if !result.ok, result.code != "busy", !silent {
-            show(OToast(message: result.message ?? KitConfig.say("تعذّر إكمال الإجراء.", "Could not complete the action."), tone: .problem))
+            show(OToast(message: result.friendly(english: KitConfig.english), tone: .problem))
         }
         // The page republishes on its own; ask once more so a quick answer is not missed.
         if result.ok { try? await Task.sleep(nanoseconds: 350_000_000); pull() }
@@ -382,5 +387,52 @@ final class OrbitNative: ObservableObject {
     func openPasskeys() {
         forceWeb("account")
         ShellModel.shared.openDestination(ShellScript.accountID)
+    }
+}
+
+
+// MARK: - Live Activity: an open incident, started and ended by the app itself (no push token, no server)
+
+@MainActor
+enum OrbitLiveActivity {
+    /// One reading in, at most one change out. Needs a trustworthy reading: a failed refresh neither starts nor ends anything.
+    static func sync(with d: OData, now: Date = Date()) {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let all = Activity<OrbitIncidentAttributes>.activities
+        let running = all.filter { $0.activityState == .active }
+        for extra in running.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
+        let current = running.first
+        switch OrbitLive.decide(usable: OrbitLive.usable(d), bad: d.count(.bad), running: current != nil) {
+        case .none, .end: break
+        case .start:
+            guard let state = OrbitLive.incident(from: d, since: now, now: now) else { return }
+            // A «back to normal» card still on screen from the last incident makes way for the new one.
+            for old in all where old.activityState != .active { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+            do {
+                _ = try Activity.request(attributes: OrbitIncidentAttributes(),
+                                         content: ActivityContent(state: state, staleDate: now.addingTimeInterval(OrbitLive.staleAfter)), pushType: nil)
+            } catch { NSLog("[Live] request failed: %@", String(describing: error)) }
+        case .update:
+            guard let current, var state = OrbitLive.incident(from: d, since: current.content.state.since, now: now) else { return }
+            state.recovered = false
+            let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(OrbitLive.staleAfter))
+            Task { await current.update(content) }
+        case .recover:
+            guard let current else { return }
+            var state = current.content.state
+            state.bad = 0; state.warn = d.count(.warn); state.working = d.working; state.total = d.verifiable.count; state.recovered = true
+            let final = ActivityContent(state: state, staleDate: nil)
+            Task { await current.end(final, dismissalPolicy: .after(now.addingTimeInterval(OrbitLive.recoveredStays))) }
+        }
+        #endif
+    }
+
+    /// Sign-out, another account, or a refused session: nothing of the person stays on the Lock Screen.
+    static func endAll() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        for a in Activity<OrbitIncidentAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        #endif
     }
 }

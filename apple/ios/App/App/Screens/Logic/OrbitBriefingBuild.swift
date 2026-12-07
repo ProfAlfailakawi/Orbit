@@ -54,3 +54,31 @@ enum OrbitSpotlight {
         return x == y
     }
 }
+
+// MARK: - Live Activity decisions (pure, tested): when an incident starts, changes and ends
+
+enum OrbitLive {
+    /// A reading that is later than this is no longer news: the activity shows as stale on the Lock Screen.
+    static let staleAfter: TimeInterval = 30 * 60
+    /// How long «everything is back» stays on the Lock Screen before it leaves.
+    static let recoveredStays: TimeInterval = 5 * 60
+
+    enum Decision: Equatable { case none, start, update, recover, end }
+
+    /// The incident this reading shows, or nil. Only a real, loaded reading of a real account that has a program down.
+    static func incident(from d: OData, since: Date, now: Date = Date()) -> OrbitIncidentState? {
+        guard d.loaded, d.stateError == nil, !d.demo, d.count(.bad) > 0 else { return nil }
+        return OrbitIncidentState(bad: d.count(.bad), warn: d.count(.warn), working: d.working, total: d.verifiable.count,
+                                  since: since, english: d.english, recovered: false)
+    }
+
+    /// `usable` is whether the reading can be trusted at all (loaded, no error, not the demo): an unusable reading changes nothing,
+    /// so a failed refresh never ends a real incident nor starts a false one.
+    static func decide(usable: Bool, bad: Int, running: Bool) -> Decision {
+        guard usable else { return .none }
+        if bad > 0 { return running ? .update : .start }
+        return running ? .recover : .none
+    }
+
+    static func usable(_ d: OData) -> Bool { d.loaded && d.stateError == nil && !d.demo }
+}

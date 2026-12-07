@@ -108,3 +108,49 @@ enum OrbitPalette {
         LinearGradient(colors: [card, ground], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
+
+// MARK: - Live Activity: «برنامج متوقف» (an open incident)
+//
+// Started by the app, from the reading it already holds, only while at least one program is down. Counts only: no program
+// name, no link, no account. Updated and ended by the app (no push token, no server). Shared by the app and the widget extension.
+
+struct OrbitIncidentState: Codable, Hashable {
+    /// Programs down now, programs that are slow to appear, programs working, programs that can be verified.
+    var bad: Int
+    var warn: Int
+    var working: Int
+    var total: Int
+    /// When the app first saw this incident (not when the outage began, which the app cannot know).
+    var since: Date
+    var english: Bool
+    /// The last reading shows nothing down: shown for a few minutes, then the activity ends.
+    var recovered: Bool
+}
+
+enum OrbitLivePhrase {
+    /// «N برامج متوقفة» with the right Arabic number agreement. Latin digits.
+    static func headline(bad: Int, recovered: Bool, english: Bool) -> String {
+        if recovered { return english ? "All programs are back" : "عادت كل البرامج للعمل" }
+        if english { return bad == 1 ? "1 program is down" : "\(bad) programs are down" }
+        switch bad {
+        case 1: return "برنامج واحد متوقف"
+        case 2: return "برنامجان متوقفان"
+        case 3...10: return "\(bad) برامج متوقفة"
+        default: return "\(bad) برنامجاً متوقفاً"
+        }
+    }
+    static func detail(working: Int, total: Int, english: Bool) -> String {
+        english ? "\(working) of \(total) working" : "\(working) من \(total) تعمل"
+    }
+}
+
+#if canImport(ActivityKit) && os(iOS)
+import ActivityKit
+
+@available(iOS 16.1, *)
+struct OrbitIncidentAttributes: ActivityAttributes {
+    typealias ContentState = OrbitIncidentState
+    /// Fixed for the life of the activity; the one open incident of this device.
+    var kind: String = "incident"
+}
+#endif
