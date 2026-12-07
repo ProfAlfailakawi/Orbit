@@ -567,6 +567,7 @@ struct ShellRoot: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = OrbitNative.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var curtain = true
 
@@ -584,7 +585,7 @@ struct ShellRoot: View {
             if curtain {
                 LaunchCurtain()
                     .transition(.asymmetric(insertion: .identity,
-                                            removal: .opacity.combined(with: .scale(scale: 1.08))))
+                                            removal: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 1.08))))
                     .zIndex(1)
             }
         }
@@ -606,7 +607,8 @@ struct ShellRoot: View {
     private func lift(after delay: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard curtain else { return }
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) { curtain = false }
+            if reduceMotion { withAnimation(.easeOut(duration: 0.2)) { curtain = false } }   // Reduce Motion: a plain fade, no scale or spring
+            else { withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) { curtain = false } }
         }
     }
 }

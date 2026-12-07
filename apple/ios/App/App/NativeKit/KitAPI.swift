@@ -155,7 +155,7 @@ final class KitAPI {
         if let kit = error as? KitError { return kit }
         if error is CancellationError { return .cancelled }
         let ns = error as NSError
-        guard ns.domain == NSURLErrorDomain else { return .server(0, error.localizedDescription) }
+        guard ns.domain == NSURLErrorDomain else { return .server(0, nil) }
         switch ns.code {
         case NSURLErrorCancelled: return .cancelled
         case NSURLErrorTimedOut: return .timeout
@@ -167,10 +167,13 @@ final class KitAPI {
         }
     }
 
-    /// Not a bare identifier such as `NOT_FOUND` or `NOT_JSON_500`.
+    /// Not a bare identifier such as `NOT_FOUND` or `NOT_JSON_500`, and (in an Arabic screen) not an engine's English sentence.
     static func isSentence(_ text: String) -> Bool {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !t.isEmpty && !t.allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_") }
+        guard !t.isEmpty, !t.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_") }) else { return false }
+        if !KitConfig.english, t.unicodeScalars.contains(where: { $0.isASCII && $0.properties.isAlphabetic }),
+           !t.unicodeScalars.contains(where: { (0x0600...0x06FF).contains($0.value) }) { return false }
+        return true
     }
 
     /// The server answers errors as `{"error": "نص", "code": "..."}`.
