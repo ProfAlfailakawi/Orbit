@@ -22,9 +22,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Launched from a Home Screen quick action or a Spotlight result (see ShellModel).
         if let item = connectionOptions.shortcutItem { _ = ShellModel.handle(shortcut: item) }
         for activity in connectionOptions.userActivities { _ = ShellModel.handle(activity: activity) }
+        // Launched from the widget (orbit://open/<id>).
+        for context in connectionOptions.urlContexts { _ = ShellModel.handle(url: context.url) }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        let rest = URLContexts.filter { !ShellModel.handle(url: $0.url) }
+        guard !rest.isEmpty else { return }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

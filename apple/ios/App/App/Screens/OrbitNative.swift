@@ -2,6 +2,8 @@ import SwiftUI
 import WebKit
 import Combine
 import UIKit
+import CoreSpotlight
+import WidgetKit
 
 // MARK: - أوربت's identity for the shared kit
 
@@ -85,6 +87,8 @@ final class OrbitNative: ObservableObject {
     @Published var addRequested = false
     /// The page's language is English (the native words follow it).
     @Published private(set) var english = false
+    /// Spotlight (or a notification) asked for one program: the roster opens its page (it clears this once it has).
+    @Published var programRequest: String?
 
     private var pulling: Task<Void, Never>?
     private var waiting: Task<Void, Never>?
@@ -155,14 +159,53 @@ final class OrbitNative: ObservableObject {
                 }
                 return d
             }
-            if let d = self.data { KitConfig.english = d.english; if self.english != d.english { self.english = d.english }; self.loadLogosIfNeeded(for: d) }
+            if let d = self.data {
+                KitConfig.english = d.english; if self.english != d.english { self.english = d.english }; self.loadLogosIfNeeded(for: d)
+                if case .loaded(_, let stale, _) = self.resource.state, !stale { self.publishSystem(d) }
+            }
         }
+    }
+
+    // MARK: Widgets and Spotlight (on this device only, nothing secret, cleared with the account)
+
+    private var lastBriefing: OrbitBriefing?
+    private var lastSpotlight: [OrbitSpotlight.Entry] = []
+
+    private func publishSystem(_ d: OData) {
+        if let b = OrbitBriefingBuild.make(from: d), !OrbitSpotlight.sameReading(b, lastBriefing) {
+            lastBriefing = b
+            OrbitShared.writeBriefing(b)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        let entries = OrbitSpotlight.entries(from: d)
+        guard entries != lastSpotlight else { return }
+        lastSpotlight = entries
+        let en = d.english
+        let items = entries.map { e -> CSSearchableItem in
+            let a = CSSearchableItemAttributeSet(contentType: .content)
+            a.title = e.title
+            a.contentDescription = e.detail.isEmpty ? (en ? "Orbit" : "أوربت") : e.detail
+            a.keywords = [e.title, "Orbit", "أوربت"]
+            return CSSearchableItem(uniqueIdentifier: OrbitSpotlight.programPrefix + e.id, domainIdentifier: OrbitSpotlight.domain, attributeSet: a)
+        }
+        let index = CSSearchableIndex.default()
+        index.deleteSearchableItems(withDomainIdentifiers: [OrbitSpotlight.domain]) { _ in
+            if !items.isEmpty { index.indexSearchableItems(items, completionHandler: nil) }
+        }
+    }
+
+    private func clearSystem() {
+        lastBriefing = nil
+        lastSpotlight = []
+        OrbitShared.clear()
+        WidgetCenter.shared.reloadAllTimelines()
+        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [OrbitSpotlight.domain], completionHandler: nil)
     }
 
     private func adopt(identity next: String) {
         guard identity != next else { return }
         // Someone else is signed in (the demo, or the operator): nothing of the previous account stays on disk.
-        if let old = identity, old != next { store.erase(); resource.reset(); explanations = [:]; logos = [:]; logoStamp = nil }
+        if let old = identity, old != next { store.erase(); resource.reset(); explanations = [:]; logos = [:]; logoStamp = nil; clearSystem() }
         identity = next
         store.identity = next
         UserDefaults.standard.set(next, forKey: Self.lastIdentityKey)
@@ -170,6 +213,8 @@ final class OrbitNative: ObservableObject {
 
     /// Signed out or refused: no folder, no reading, no person, no logo in memory.
     func forget() {
+        clearSystem()
+        programRequest = nil
         store.erase()
         store.identity = nil
         identity = nil

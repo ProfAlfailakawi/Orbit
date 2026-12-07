@@ -456,7 +456,7 @@ export default function App() {
     if (isLocked) {
       // Signed out: no destinations, but the shell still follows the chosen appearance.
       activeNavRef.current = 'orbit';
-      publishNativeNav({ items: [], themePref });
+      publishNativeNav({ items: [], themePref, lang: document.documentElement.lang || 'ar' });
       return;
     }
     const jump = (id: string) => {
@@ -464,9 +464,9 @@ export default function App() {
       const target = id === 'roster' ? document.querySelector('.roster') : null;
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
-      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
+      publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
     };
-    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
+    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
 
   // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.

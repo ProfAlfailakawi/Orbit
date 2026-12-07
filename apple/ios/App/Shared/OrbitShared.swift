@@ -1,0 +1,110 @@
+import Foundation
+import Security
+import SwiftUI
+
+// MARK: - Shared between the app and its widget extension
+//
+// No App Group (it cannot be registered through the App Store Connect API). The app and the widget extension share one keychain
+// access group instead, in its `$(AppIdentifierPrefix)` form, which the team wildcard of an automatic profile already covers.
+// What is shared holds no token, no cookie and no password: a reading of what the person's own screens already show.
+
+struct OrbitBriefing: Codable, Equatable {
+    struct Item: Codable, Equatable { var name: String; var tone: String }
+    var account: String
+    var updatedAt: Date
+    /// "bad" | "warn" | "ok" | "none" (nothing to watch yet).
+    var tone: String
+    var headline: String
+    var detail: String
+    var bad: Int
+    var warn: Int
+    var working: Int
+    var total: Int
+    /// The worst programs first, at most three.
+    var problems: [Item]
+    var english: Bool
+    /// Destination the widget opens (`orbit://open/<id>`).
+    var destination: String
+}
+
+enum OrbitLink {
+    static let scheme = "orbit"
+    static let known = ["orbit", "roster", "account"]
+    static func url(_ destination: String) -> URL { URL(string: "\(scheme)://open/\(destination)")! }
+    /// `orbit://open/<id>` -> `<id>`; nothing for any other shape, and never an id the app does not publish.
+    static func destination(from url: URL) -> String? {
+        guard url.scheme == scheme, url.host == "open" else { return nil }
+        let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return known.contains(id) ? id : nil
+    }
+}
+
+enum OrbitShared {
+    static let account = "briefing"
+    static let service = "com.dralfailakawi.orbit.shared"
+
+    /// Resolved from Info.plist (`$(AppIdentifierPrefix)` is expanded at build time). Nil in unsigned builds.
+    static var accessGroup: String? {
+        guard let g = Bundle.main.object(forInfoDictionaryKey: "OrbitSharedKeychainGroup") as? String,
+              !g.isEmpty, !g.contains("$(") else { return nil }
+        return g
+    }
+
+    private static func query() -> [String: Any] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                kSecAttrService as String: service,
+                                kSecAttrAccount as String: account]
+        if let g = accessGroup { q[kSecAttrAccessGroup as String] = g }
+        return q
+    }
+
+    static func decode(_ data: Data) -> OrbitBriefing? {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .secondsSince1970
+        return try? d.decode(OrbitBriefing.self, from: data)
+    }
+    static func encode(_ b: OrbitBriefing) -> Data? {
+        let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970
+        return try? e.encode(b)
+    }
+
+    static func readBriefing() -> OrbitBriefing? {
+        var q = query()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return decode(data)
+    }
+
+    static func writeBriefing(_ b: OrbitBriefing) {
+        guard let data = encode(b) else { return }
+        let update: [String: Any] = [kSecValueData as String: data]
+        if SecItemUpdate(query() as CFDictionary, update as CFDictionary) == errSecItemNotFound {
+            var add = query()
+            add[kSecValueData as String] = data
+            // Not carried to another device with a backup.
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+
+    static func clear() { SecItemDelete(query() as CFDictionary) }
+}
+
+/// The app's own tokens (src/app.css: --btn, --bg, --card, the bad/warn/ok inks), not new colours.
+enum OrbitPalette {
+    static let indigo = Color(red: 0x3F / 255, green: 0x46 / 255, blue: 0xE0 / 255)
+    static let ground = Color(red: 0x08 / 255, green: 0x0D / 255, blue: 0x1C / 255)
+    static let card = Color(red: 0x13 / 255, green: 0x1A / 255, blue: 0x33 / 255)
+    static let ink = Color(red: 0xEE / 255, green: 0xF1 / 255, blue: 0xFF / 255)
+    static let muted = Color(red: 0xB4 / 255, green: 0xBD / 255, blue: 0xD8 / 255)
+    static let ok = Color(red: 0x8C / 255, green: 0xE6 / 255, blue: 0xB6 / 255)
+    static let warn = Color(red: 0xFF / 255, green: 0xD8 / 255, blue: 0x8F / 255)
+    static let bad = Color(red: 0xFF / 255, green: 0xB5 / 255, blue: 0xA8 / 255)
+
+    static func tone(_ t: String) -> Color { t == "bad" ? bad : t == "warn" ? warn : t == "ok" ? ok : muted }
+
+    static var field: LinearGradient {
+        LinearGradient(colors: [card, ground], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}

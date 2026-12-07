@@ -106,6 +106,7 @@ struct OrbitContent: View {
                     .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
                     .environment(\.locale, OrbitLocale.locale(english: native.english))
                     .id(native.english)
+                    .kitPage(id)
                     .background(KitBackdrop().ignoresSafeArea())
                     .transition(.opacity)
             }

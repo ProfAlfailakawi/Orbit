@@ -35,7 +35,16 @@ struct RosterScreen: View {
         .onChange(of: native.addRequested) { want in
             if want { native.addRequested = false; adding = true }
         }
-        .onAppear { if native.addRequested { native.addRequested = false; adding = true } }
+        .onAppear { if native.addRequested { native.addRequested = false; adding = true }; openRequested() }
+        .onChange(of: native.programRequest) { _ in openRequested() }
+        .onChange(of: native.data?.rows.count) { _ in openRequested() }
+    }
+
+    /// A program asked for from Spotlight: its page opens once the roster has it.
+    private func openRequested() {
+        guard let id = native.programRequest, let row = native.data?.rows.first(where: { $0.id == id }) else { return }
+        native.programRequest = nil
+        opened = row
     }
 
     @ViewBuilder
