@@ -70,12 +70,15 @@ export async function sendApnsWithFallback(sender: ApnsSender, deviceToken: stri
   return { ...second, env };
 }
 
+/** أزرار الإشعار في تطبيق Apple (افتح المدار / برامجك / افحص الآن) تُسجَّل بهذا المعرّف؛ النسخ الأقدم من التطبيق تتجاهله. */
+export const APNS_CATEGORY = 'ORBIT_ALERT';
+
 export function sendApns(deviceToken: string, title: string, body: string, data: Record<string, string> = {}, env: ApnsEnv = defaultApnsEnv()): Promise<ApnsResult> {
   const jwt = apnsJwt();
   if (!jwt || !deviceToken) return Promise.resolve({ sent: false, reason: 'APNS_NOT_CONFIGURED' });
   const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
   const host = apnsHost(env);
-  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': data.kind || 'orbit' }, ...data });
+  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': data.kind || 'orbit', category: APNS_CATEGORY }, ...data });
   return new Promise(resolve => {
     let settled = false;
     const finish = (result: ApnsResult) => {

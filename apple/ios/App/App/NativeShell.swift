@@ -62,6 +62,10 @@ final class ShellModel: ObservableObject {
 
     /// Every destination of the teacher's dock, in the web's order, «الرئيسية» first.
     @Published private(set) var destinations: [ShellNavItem] = []
+    /// The page's own labels (always Arabic): `destinations` shows them in the page's language.
+    private var rawDestinations: [ShellNavItem] = []
+    /// The page's language is English: every word the shell itself shows follows it.
+    @Published private(set) var english = false
     @Published private(set) var active: String?
     /// The web dock offers quick search (admin teachers).
     @Published private(set) var canSearch = false
@@ -84,10 +88,13 @@ final class ShellModel: ObservableObject {
         return out
     }
 
+    func say(_ ar: String, _ en: String) -> String { english ? en : ar }
+    var brandName: String { say(ShellBrand.name, "Orbit") }
+
     func label(for id: String) -> String {
-        if id == ShellScript.accountID { return "الحساب والإعدادات" }
-        if id == ShellScript.searchID { return "بحث سريع" }
-        return destinations.first { $0.id == id }?.label ?? ShellBrand.name
+        if id == ShellScript.accountID { return say("الحساب والإعدادات", "Account & settings") }
+        if id == ShellScript.searchID { return say("بحث سريع", "Quick search") }
+        return destinations.first { $0.id == id }?.label ?? brandName
     }
 
     var placement: ShellPlacement = .bare {
@@ -122,21 +129,41 @@ final class ShellModel: ObservableObject {
                                 tab: (d["tab"] as? Bool) ?? false, group: (d["group"] as? String) ?? "")
         }
         applyTheme(dict["themePref"] as? String)
+        // The page's language (older pages do not send it: Arabic, as before).
+        setEnglish(((dict["lang"] as? String) ?? "ar").lowercased().hasPrefix("en"))
         let search = (dict["search"] as? Bool) ?? false
         if search != canSearch { canSearch = search }
         if list.map(\.id) != destinations.map(\.id) || search != canSearch {
             DispatchQueue.main.async { UIMenuSystem.main.setNeedsRebuild() }
         }
-        if list != destinations { destinations = list; publishSystemEntries(list) }
+        if list != rawDestinations { rawDestinations = list; relabel() }
         let a = dict["active"] as? String
         if a != active { active = a }
         if !wasSignedIn && signedIn {
             pageReady = true
+            installNotificationActions()
             OrbitNative.shared.noteSignedIn()
             let queue = pending
             pending = []
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { queue.forEach { $0() } }
         }
+    }
+
+    /// Shows the page's destinations in the page's language, and republishes what the system lists (quick actions, Spotlight).
+    func relabel() {
+        let localized = rawDestinations.map {
+            ShellNavItem(id: $0.id, label: OrbitShellText.label(id: $0.id, fallback: $0.label, english: english), badge: $0.badge,
+                         symbol: $0.symbol, tab: $0.tab, group: $0.group)
+        }
+        if localized != destinations { destinations = localized; publishSystemEntries(localized) }
+    }
+
+    func setEnglish(_ en: Bool) {
+        guard en != english else { return }
+        english = en
+        relabel()
+        if signedIn { installNotificationActions() }
+        UIMenuSystem.main.setNeedsRebuild()
     }
 
     // MARK: System entry points — Home Screen quick actions and Spotlight
@@ -154,8 +181,8 @@ final class ShellModel: ObservableObject {
         let items = ordered.map { d -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = d.label
-            a.contentDescription = ShellBrand.name
-            a.keywords = [d.label, ShellBrand.name]
+            a.contentDescription = brandName
+            a.keywords = [d.label, ShellBrand.name, "Orbit"]
             return CSSearchableItem(uniqueIdentifier: "shell:" + d.id, domainIdentifier: Self.spotlightDomain, attributeSet: a)
         }
         let index = CSSearchableIndex.default()
@@ -171,12 +198,50 @@ final class ShellModel: ObservableObject {
         return true
     }
 
-    /// A Spotlight result for one of the destinations above.
+    /// A Spotlight result (a destination, or one program) or a Handoff from another device.
     static func handle(activity: NSUserActivity) -> Bool {
+        if let id = KitHandoff.destination(from: activity, known: Set(OrbitLink.known)) {
+            shared.open(id)
+            return true
+        }
         guard activity.activityType == CSSearchableItemActionType,
-              let uid = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String, uid.hasPrefix("shell:") else { return false }
-        shared.open(String(uid.dropFirst(6)))
+              let uid = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return false }
+        if uid.hasPrefix("shell:") { shared.open(String(uid.dropFirst(6))); return true }
+        if uid.hasPrefix(OrbitSpotlight.programPrefix) {
+            OrbitNative.shared.programRequest = String(uid.dropFirst(OrbitSpotlight.programPrefix.count))
+            shared.open("roster")
+            return true
+        }
+        return false
+    }
+
+    /// `orbit://open/<id>` from the Home Screen or Lock Screen widget. Only the destinations the app publishes.
+    static func handle(url: URL) -> Bool {
+        guard let id = OrbitLink.destination(from: url) else { return false }
+        shared.open(id)
         return true
+    }
+
+    // MARK: Notification buttons
+
+    /// «افتح المدار» · «برامجك» · «افحص الآن». Every one only opens the app; nothing runs behind the person's back.
+    private func installNotificationActions() {
+        let en = english
+        let buttons = [
+            KitNotificationButton(id: "orbit.open.orbit", title: en ? "Open Orbit" : "افتح المدار", symbol: "circle.circle", route: "orbit"),
+            KitNotificationButton(id: "orbit.open.roster", title: en ? "Programs" : "برامجك", symbol: "square.stack.3d.up", route: "roster"),
+            KitNotificationButton(id: "orbit.check", title: en ? "Check now" : "افحص الآن", symbol: "arrow.clockwise", route: "check"),
+        ]
+        KitNotificationActions.shared.install(category: OrbitSpotlight.notificationCategory, buttons: buttons) { [weak self] route in
+            guard let self else { return }
+            if route == "check" {
+                self.open("orbit")
+                self.whenSignedIn { Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    await OrbitNative.shared.perform(.refresh, silent: true)
+                } }
+            } else { self.open(route) }
+        }
     }
 
     /// The page's theme choice (account menu): «فاتح» is the default, «تلقائي» follows the
@@ -287,7 +352,7 @@ enum ShellScript {
         return { dock: items.map(function (i) { return { id: String(i.id), label: String(i.label || i.id), badge: Number(i.badge) || 0,
                    symbol: String(i.symbol || 'square.grid.2x2'), tab: !!i.tab, group: String(i.group || '') }; }),
                  active: items.length ? (n.active || null) : null,
-                 themePref: n.themePref || null, search: !!n.search };
+                 themePref: n.themePref || null, search: !!n.search, lang: n.lang || null };
       }
       var last = '', timer = 0;
       function send() {
@@ -527,8 +592,15 @@ struct ShellRoot: View {
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
         .orbitOverlays()
+        // Handoff: the screen the signed-in person is on, to their other devices (only the destination id travels).
+        .kitHandoff(destination: handoffDestination, title: model.label(for: model.active ?? "orbit"), webURL: OrbitConfig.baseURL)
         .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, OrbitLocale.locale(english: native.english))
+    }
+
+    private var handoffDestination: String? {
+        guard model.signedIn, let a = model.active, OrbitLink.known.contains(a) else { return nil }
+        return a
     }
 
     private func lift(after delay: Double) {
@@ -577,7 +649,7 @@ struct TabsShell: View {
             // «المزيد» only when there is something in it: the native account screen replaces the web account row.
             if !model.moreItems.isEmpty || model.canSearch || !model.hasAccountDestination {
                 MoreView(model: model, path: $morePath)
-                    .tabItem { Label("المزيد", systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
+                    .tabItem { Label(model.say("المزيد", "More"), systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
                     .tag(ShellScript.moreID)
                     .badge(model.moreItems.reduce(0) { $0 + $1.badge })
             }
@@ -631,21 +703,21 @@ struct MoreView: View {
                 if model.canSearch {
                     Section {
                         NavigationLink(value: ShellScript.searchID) {
-                            ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: "بحث سريع", badge: 0))
+                            ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: model.say("بحث سريع", "Quick search"), badge: 0))
                         }
                     }
                 }
                 if !model.hasAccountDestination {
                 Section {
                     NavigationLink(value: ShellScript.accountID) {
-                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
+                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: model.say("الحساب والإعدادات", "Account & settings"), badge: 0), neutral: true)
                     }
                 } footer: {
-                    Text("البصمة والخروج — كما في شريط أوربت العلوي.")
+                    Text(model.say("البصمة والخروج — كما في شريط أوربت العلوي.", "Passkeys and sign-out, as in Orbit's top bar."))
                 }
                 }
             }
-            .navigationTitle("المزيد")
+            .navigationTitle(model.say("المزيد", "More"))
             .navigationDestination(for: String.self) { id in
                 OrbitContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
@@ -735,17 +807,17 @@ struct SplitShell: View {
                 }
                 if !model.hasAccountDestination {
                     Section {
-                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
+                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: model.say("الحساب والإعدادات", "Account & settings"), badge: 0), neutral: true)
                             .tag(Optional(ShellScript.accountID))
                     }
                 }
             }
-            .navigationTitle(ShellBrand.name)
+            .navigationTitle(model.brandName)
             .toolbar {
                 if model.canSearch {
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.openSearch() } label: { Image(systemName: "magnifyingglass") }
-                            .accessibilityLabel("بحث سريع")
+                            .accessibilityLabel(model.say("بحث سريع", "Quick search"))
                     }
                 }
             }
@@ -879,6 +951,7 @@ final class ShellHostingController: UIHostingController<ShellRoot> {
         // English pages (and only those) lay the native chrome out left to right.
         english = OrbitNative.shared.$english.sink { [weak self] en in
             self?.view.semanticContentAttribute = en ? .forceLeftToRight : .forceRightToLeft
+            ShellModel.shared.setEnglish(en)
         }
         view.backgroundColor = UIColor(named: "ShellBackground") ?? .systemBackground
     }
@@ -902,15 +975,15 @@ enum ShellMenu {
         }
         var tools: [UIMenuElement] = []
         if model.canSearch {
-            tools.append(UIKeyCommand(title: "بحث سريع", image: UIImage(systemName: "magnifyingglass"),
+            tools.append(UIKeyCommand(title: model.say("بحث سريع", "Quick search"), image: UIImage(systemName: "magnifyingglass"),
                                       action: #selector(AppDelegate.shellOpen(_:)), input: "k",
                                       modifierFlags: .command, propertyList: ShellScript.searchID))
         }
         if !model.hasAccountDestination {
-            tools.append(UICommand(title: "الحساب والإعدادات", image: UIImage(systemName: "person.crop.circle"),
+            tools.append(UICommand(title: model.say("الحساب والإعدادات", "Account & settings"), image: UIImage(systemName: "person.crop.circle"),
                                    action: #selector(AppDelegate.shellOpen(_:)), propertyList: ShellScript.accountID))
         }
-        let menu = UIMenu(title: "انتقال", identifier: identifier, children: [
+        let menu = UIMenu(title: model.say("انتقال", "Go"), identifier: identifier, children: [
             UIMenu(options: .displayInline, children: items),
             UIMenu(options: .displayInline, children: tools)
         ])

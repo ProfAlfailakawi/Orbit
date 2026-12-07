@@ -91,5 +91,24 @@
 	<array>
 		<string>remote-notification</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.dralfailakawi.orbit.go</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>orbit</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.dralfailakawi.orbit.screen</string>
+	</array>
+	<key>OrbitSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)com.dralfailakawi.orbit.shared</string>
 </dict>
 </plist>

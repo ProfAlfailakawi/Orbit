@@ -21,6 +21,8 @@ export type NativeNavState = {
   active?: string | null;
   themePref?: "light" | "dark" | "auto" | null;
   search?: boolean;
+  /** لغة الصفحة (document.documentElement.lang): الغلاف يسمّي تبويباته بها. غيابها يعني العربية كما كان. */
+  lang?: string | null;
 };
 export type NativeNavActions = { open: (id: string) => void; account?: () => void; search?: () => void };
 
