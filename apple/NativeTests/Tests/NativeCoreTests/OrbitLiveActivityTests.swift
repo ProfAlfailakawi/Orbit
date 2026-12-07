@@ -77,5 +77,6 @@ final class OrbitFriendlyErrorTests: XCTestCase {
         XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "الرابط مستخدم من قبل.").friendly(english: true), "Could not complete the action.")
         XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "NOT_FOUND").friendly(english: false), "تعذّر إكمال الإجراء.")
         XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "Link already used.").friendly(english: true), "Link already used.")
+        XCTAssertEqual(OActionResult(ok: false, code: "not-allowed", message: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
     }
 }

@@ -190,7 +190,7 @@ struct OrbitIncidentLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: OrbitIncidentLook.symbol(s)).foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
             } compactTrailing: {
-                Text(s.recovered ? "✓" : "\(s.bad)").font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
+                Text(verbatim: s.recovered ? "✓" : String(s.bad)).font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
                     .foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
             } minimal: {
                 Image(systemName: OrbitIncidentLook.symbol(s)).foregroundStyle(OrbitPalette.tone(OrbitIncidentLook.tone(s)))
@@ -232,7 +232,7 @@ struct OrbitRing: View {
             Circle().stroke(OrbitPalette.bad.opacity(0.35), lineWidth: 5)
             Circle().trim(from: 0, to: share).stroke(OrbitPalette.ok, style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
             if state.recovered { Image(systemName: "checkmark").font(.headline.weight(.bold)).foregroundStyle(OrbitPalette.ok) }
-            else { Text("\(state.bad)").font(.system(.headline, design: .rounded).weight(.heavy).monospacedDigit()).foregroundStyle(OrbitPalette.bad).minimumScaleFactor(0.6) }
+            else { Text(verbatim: String(state.bad)).font(.system(.headline, design: .rounded).weight(.heavy).monospacedDigit()).foregroundStyle(OrbitPalette.bad).minimumScaleFactor(0.6) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english))

@@ -190,7 +190,8 @@ struct OActionResult: Equatable {
         func say(_ ar: String, _ en: String) -> String { english ? en : ar }
         if let m = message?.trimmingCharacters(in: .whitespacesAndNewlines), !m.isEmpty {
             let arabic = m.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
-            let bare = m.allSatisfy { $0.isASCII && ($0.isUppercase || $0.isNumber || $0 == "_" || $0 == "-") }
+            // One word of ASCII with a separator, or in capitals, is a code, not a sentence (`not-allowed`, `NOT_FOUND`).
+            let bare = !m.contains(where: \.isWhitespace) && m.allSatisfy(\.isASCII) && (m.contains(where: { "_-:".contains($0) }) || m == m.uppercased())
             if !bare, arabic != english { return m }
         }
         switch (code ?? "").lowercased() {

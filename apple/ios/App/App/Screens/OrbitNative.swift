@@ -400,7 +400,8 @@ enum OrbitLiveActivity {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let all = Activity<OrbitIncidentAttributes>.activities
-        let running = all.filter { $0.activityState == .active }
+        // A card past its stale date is still on the Lock Screen: it is the running one (updated or ended), not a stranger to replace.
+        let running = all.filter { $0.activityState == .active || $0.activityState == .stale }
         for extra in running.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
         let current = running.first
         switch OrbitLive.decide(usable: OrbitLive.usable(d), bad: d.count(.bad), running: current != nil) {
@@ -408,7 +409,7 @@ enum OrbitLiveActivity {
         case .start:
             guard let state = OrbitLive.incident(from: d, since: now, now: now) else { return }
             // A «back to normal» card still on screen from the last incident makes way for the new one.
-            for old in all where old.activityState != .active { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+            for old in all where old.activityState != .active && old.activityState != .stale { Task { await old.end(nil, dismissalPolicy: .immediate) } }
             do {
                 _ = try Activity.request(attributes: OrbitIncidentAttributes(),
                                          content: ActivityContent(state: state, staleDate: now.addingTimeInterval(OrbitLive.staleAfter)), pushType: nil)
