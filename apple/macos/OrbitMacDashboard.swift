@@ -69,6 +69,9 @@ struct OrbitMacDashboard: View {
                     .font(.headline).frame(minWidth: 145)
             }
             .buttonStyle(.borderedProminent).controlSize(.large).tint(violet)
+            #if DEBUG
+            Text(model.diagnostic).font(.caption2).textSelection(.enabled)
+            #endif
         }
         .padding(30)
         .frame(maxWidth: .infinity, alignment: .leading)
