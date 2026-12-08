@@ -181,18 +181,6 @@ struct RosterScreen: View {
     }
 }
 
-extension OColor {
-    /// A tone's fill behind white text (deeper than `edge`, so the text keeps 4.5:1).
-    static func edgeDeep(_ t: OTone) -> Color {
-        switch t {
-        case .bad: return Color(kitHex: "#B3261E")
-        case .warn: return Color(kitHex: "#8A4A00")
-        case .ok: return Color(kitHex: "#08704F")
-        case .local: return Color(kitHex: "#4A5480")
-        }
-    }
-}
-
 // MARK: - One program as a card
 
 struct RosterRow: View {

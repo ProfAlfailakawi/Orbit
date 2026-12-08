@@ -18,7 +18,7 @@ import PasskeyEntry, { rearmPasskeyAuto } from './components/PasskeyEntry';
 import PasskeyPanel from './components/PasskeyPanel';
 import { publishNativeNav } from './native/nativeNav';
 import { buildNativeData, clearNativeData, isNativeProgramId, publishNativeData, registerNativeActions, registerNativeRequest, type NativeAction, type NativeActionResult } from './native/nativeData';
-import { isNativeIOS } from './lib/native';
+import { publishesNativeData } from './lib/native';
 import { autoRegisterNativePush, disablePush, enablePush, readPushDevices, readPushState, sendTestPush, type PushState } from './core/pushClient';
 import { devicesPhrase } from './lib/devicesPhrase';
 import { displayName } from './core/displayName';
@@ -54,7 +54,6 @@ const ORBIT_NATIVE_ITEMS = [
 export default function App() {
   const online = useOnline();
   const [isLocked, setIsLocked] = useState(true);
-  const isMacShell = Boolean((window as any).__orbitMacShell);
   // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
   const [sessionChecked, setSessionChecked] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
@@ -252,7 +251,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (isLocked && !isMacShell) return;
+    if (isLocked) return;
     void (async () => {
       const data = await fetchServerState();
       if (data && !logosAskedRef.current) {
@@ -272,14 +271,9 @@ export default function App() {
     })();
     const timer = setInterval(fetchServerState, 12000);
     return () => clearInterval(timer);
-  }, [isLocked, isMacShell]);
+  }, [isLocked]);
 
   useEffect(() => {
-    if (isMacShell) {
-      setSessionChecked(true);
-      void handleDemoEnter('qg4qv2ggpbxxqb');
-      return;
-    }
     apiFetch('/api/auth/session').then(r => r.json()).then(data => {
       if (data.authenticated) setIsLocked(false);
       else {
@@ -475,18 +469,18 @@ export default function App() {
     publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
 
-  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.
+  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. وتطبيق Mac (apple/macos) يقرأ اللقطة نفسها بالجلسة الحقيقية نفسها. أندرويد والمتصفح لا يقرآن شيئًا.
   const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
   useEffect(() => {
-    if (!isNativeIOS() && !(window as any).__orbitMacShell) return;
-    if (isLocked) { clearNativeData(); return; }
+    if (!publishesNativeData()) return;
+    if (isLocked) { clearNativeData(sessionChecked); return; }
     publishNativeData(buildNativeData({
       demo: isDemo, locale: document.documentElement.lang || 'ar', loaded: stateLoaded,
       stateError: stateError?.kind ?? null, stateErrorStatus: stateError?.status ?? null,
       rows, summary, lastCheckAt: lastVerifiedAt(platforms), watch, token: tokenWarning, tokenMissing: githubTokenConfigured === false,
       online, syncing: isSyncing, banner: syncBanner, mine, push: { state: pushState, devices: pushDevices }, themePref,
     }));
-  }, [isLocked, isDemo, stateLoaded, stateError, rows, summary, platforms, watch, tokenWarning, githubTokenConfigured, online, isSyncing, syncBanner, mine, pushState, pushDevices, themePref]);
+  }, [isLocked, sessionChecked, isDemo, stateLoaded, stateError, rows, summary, platforms, watch, tokenWarning, githubTokenConfigured, online, isSyncing, syncBanner, mine, pushState, pushDevices, themePref]);
 
   const nativeRef = useRef<{ locked: boolean; demo: boolean; run: (name: NativeAction, arg: unknown) => Promise<NativeActionResult> }>({ locked: true, demo: false, run: async () => ({ ok: false }) });
   nativeRef.current = {
@@ -518,7 +512,7 @@ export default function App() {
     },
   };
   useEffect(() => {
-    if (!isNativeIOS() && !(window as any).__orbitMacShell) return;
+    if (!publishesNativeData()) return;
     const offActions = registerNativeActions(async (name, arg) => (nativeRef.current.locked ? { ok: false, code: 'signed-out' } : nativeRef.current.run(name, arg)));
     // Pure server reads (logos, the weekly report, «اشرح») travel through the page's own apiFetch: its Bearer token or demo header, never Swift's.
     const offRequest = registerNativeRequest(async ({ method, path, body }) => {

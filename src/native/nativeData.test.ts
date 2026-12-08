@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNativeData, isNativeAction, isNativeApiRequest, isNativeProgramId, NATIVE_ACTIONS } from './nativeData.ts';
+import { buildNativeData, buildNativeGate, isNativeAction, isNativeApiRequest, isNativeProgramId, NATIVE_ACTIONS } from './nativeData.ts';
 import { buildRows, summarize } from '../core/fleetStatus.ts';
 import { buildDemoState } from '../server/demoSandbox.ts';
 
@@ -74,4 +74,11 @@ test('actions are a closed list', () => {
   assert.equal(isNativeProgramId('../x'), false);
   assert.equal(isNativeProgramId(''), false);
   assert.equal(isNativeProgramId('a'.repeat(81)), false);
+});
+
+test('the signed-out gate says whether the session question was answered yet', () => {
+  assert.deepEqual(buildNativeGate(), { v: 1, gate: 'out', checked: true });
+  assert.deepEqual(buildNativeGate(false), { v: 1, gate: 'out', checked: false });
+  // Nothing of a person is ever in a gate.
+  assert.deepEqual(Object.keys(buildNativeGate(false)).sort(), ['checked', 'gate', 'v']);
 });

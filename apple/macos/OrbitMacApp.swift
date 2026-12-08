@@ -2,215 +2,296 @@ import AppKit
 import SwiftUI
 import WebKit
 
-enum OrbitMacPage: String, CaseIterable, Identifiable {
-    case orbit = "المدار", programs = "البرامج", website = "الموقع"
-    var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .orbit: "circle.hexagongrid"
-        case .programs: "square.grid.2x2"
-        case .website: "globe"
-        }
-    }
-}
-
-@MainActor
-final class OrbitMacModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-    static let home = URL(string: "https://orbitq8.web.app")!
-    @Published var page: OrbitMacPage = .orbit
-    @Published private(set) var data: OData?
-    @Published private(set) var loading = true
-    @Published private(set) var connectionFailed = false
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
-    #if DEBUG
-    @Published private(set) var diagnostic = "waiting"
-    #endif
-    let webView: WKWebView
-    private var readSequence = 0
-
-    override init() {
-        let configuration = WKWebViewConfiguration()
-        #if DEBUG
-        configuration.websiteDataStore = .nonPersistent()
-        #else
-        configuration.websiteDataStore = .default()
-        #endif
-        let bridge = "Object.defineProperty(window,'__orbitMacShell',{value:true});window.addEventListener('native-data',function(){window.webkit.messageHandlers.orbitData.postMessage(1)})"
-        configuration.userContentController.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        super.init()
-        configuration.userContentController.add(self, name: "orbitData")
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
-        webView.load(URLRequest(url: Self.home))
-    }
-
-    func select(_ next: OrbitMacPage) {
-        page = next
-        Task { await readPage() }
-    }
-
-    func refresh() {
-        if page == .website { webView.reload() }
-        else { Task { await performPageAction("refresh") } }
-    }
-
-    func openWebsite() { page = .website }
-    func goBack() { if webView.canGoBack { webView.goBack() } }
-    func goForward() { if webView.canGoForward { webView.goForward() } }
-
-    func continueActivity(_ activity: NSUserActivity) {
-        guard activity.activityType == "com.dralfailakawi.orbit.browsing",
-              let url = activity.webpageURL, url.scheme == "https", url.host == Self.home.host,
-              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-              ["/", "/dashboard"].contains(url.path) else { return }
-        page = .website
-        webView.load(URLRequest(url: url))
-    }
-
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "orbitData", message.frameInfo.isMainFrame else { return }
-        Task { await readPage() }
-    }
-
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        readSequence += 1
-        loading = true; connectionFailed = false; data = nil; updateHistory()
-    }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        loading = false; connectionFailed = false; updateHistory()
-        Task { await readPage() }
-    }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        loading = false; connectionFailed = true; data = nil; updateHistory()
-    }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        loading = false; connectionFailed = true; data = nil; updateHistory()
-    }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url else { decisionHandler(.cancel); return }
-        let host = url.host?.lowercased() ?? ""
-        if url.scheme == "https" && (host == "orbitq8.web.app" || host == "orbitq8.firebaseapp.com") {
-            if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) }
-            else { decisionHandler(.allow) }
-        } else {
-            if url.scheme == "https" || url.scheme == "mailto" { NSWorkspace.shared.open(url) }
-            decisionHandler(.cancel)
-        }
-    }
-    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
-
-    private func updateHistory() {
-        canGoBack = webView.canGoBack
-        canGoForward = webView.canGoForward
-    }
-
-    private func readPage() async {
-        readSequence += 1
-        let sequence = readSequence
-        #if DEBUG
-        do {
-            let state = try await webView.callAsyncJavaScript("return JSON.stringify({marker:window.__orbitMacShell||false, data:window.__nativeData||null})", arguments: [:], in: nil, contentWorld: .page)
-            diagnostic = String(describing: state).prefix(160).description
-        } catch { diagnostic = String(describing: error) }
-        #endif
-        guard let value = try? await webView.callAsyncJavaScript("return JSON.stringify(window.__nativeData || null)", arguments: [:], in: nil, contentWorld: .page),
-              let json = value as? String,
-              let snapshot = OData.decode(json) else {
-            if sequence == readSequence { data = nil }
-            return
-        }
-        if sequence == readSequence { data = snapshot }
-    }
-
-    private func performPageAction(_ action: String) async {
-        let script = "if (typeof window.__nativeDataActions === 'function') { await window.__nativeDataActions(action, null); return true; } return false;"
-        _ = try? await webView.callAsyncJavaScript(script, arguments: ["action": action], in: nil, contentWorld: .page)
-        await readPage()
-    }
-}
+// MARK: - أوربت for Mac: one window, the app's real sections, the signed-in operator's real data
 
 @main
 struct OrbitMacApp: App {
     @StateObject private var model = OrbitMacModel()
+
     var body: some Scene {
-        WindowGroup {
+        // One window, not a group: there is one page and one session, so ⌘N never opens a second, empty copy of it.
+        // The system keeps the window's size and place between launches; the model keeps the section, the filter and the theme.
+        Window("أوربت", id: "orbit.main") {
             OrbitMacWindow(model: model)
-                .frame(minWidth: 960, minHeight: 640)
+                .frame(minWidth: 940, minHeight: 620)
                 .onContinueUserActivity("com.dralfailakawi.orbit.browsing") { model.continueActivity($0) }
         }
         .defaultSize(width: 1320, height: 860)
-        .commands {
-            CommandMenu("التنقّل") {
-                Button("المدار") { model.select(.orbit) }.keyboardShortcut("1", modifiers: .command)
-                Button("البرامج") { model.select(.programs) }.keyboardShortcut("2", modifiers: .command)
-                Button("الموقع") { model.select(.website) }.keyboardShortcut("3", modifiers: .command)
-                Divider()
-                Button("فحص جديد") { model.refresh() }.keyboardShortcut("r", modifiers: .command)
-            }
-        }
+        .windowToolbarStyle(.unified(showsTitle: true))
+        .commands { OrbitMacCommands(model: model) }
     }
 }
 
-private struct OrbitMacWindow: View {
+/// The menu bar: every section, a new check, search and the page's own history, each with its keys.
+struct OrbitMacCommands: Commands {
     @ObservedObject var model: OrbitMacModel
-    private let violet = Color(red: 0.25, green: 0.27, blue: 0.88)
-    var body: some View {
-        NavigationSplitView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 11) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.title2.bold()).foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(violet.gradient, in: RoundedRectangle(cornerRadius: 13))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("أوربت").font(.title3.bold())
-                        Text("مركز قيادة الأنظمة").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.horizontal, 14).padding(.top, 23)
-                List(selection: Binding(get: { model.page }, set: { model.select($0) })) {
-                    Section("مساحتك") {
-                        ForEach(OrbitMacPage.allCases) { page in
-                            Label(page.rawValue, systemImage: page.symbol).tag(page)
-                        }
-                    }
-                }
-                .listStyle(.sidebar)
+
+    var body: some Commands {
+        let en = model.english
+        let signedIn = model.phase.isSignedIn
+        // ⌘N adds a program (the only «new» there is here).
+        CommandGroup(replacing: .newItem) {
+            Button(en ? "Add a Program…" : "إضافة برنامج…") { model.sheet = .add }
+                .keyboardShortcut("n", modifiers: .command)
+                .disabled(!signedIn)
+        }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button(en ? "Find in Programs" : "بحث في البرامج") { model.find() }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(!signedIn)
+            Button(en ? "Copy All Problems" : "انسخ كل المشاكل") { Task { await model.copy(scope: "all") } }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(model.data?.summary.buttonLabel == nil)
+        }
+        SidebarCommands()
+        CommandGroup(before: .sidebar) {
+            ForEach(OrbitMacSection.allCases) { s in
+                Button(s.title(english: en)) { model.select(s) }
+                    .keyboardShortcut(KeyEquivalent(s.shortcut), modifiers: .command)
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
-        } detail: {
-            Group {
-                if model.page == .website {
-                    ZStack {
-                        OrbitMacWebView(webView: model.webView)
-                        if model.connectionFailed {
-                            ContentUnavailableView("تعذّر الاتصال", systemImage: "wifi.exclamationmark", description: Text("تحقق من اتصال الإنترنت ثم أعد المحاولة."))
-                        }
-                    }
-                } else {
-                    OrbitMacDashboard(model: model)
-                }
+            Divider()
+            Picker(en ? "Appearance" : "المظهر", selection: Binding(get: { model.theme }, set: { model.choose(theme: $0) })) {
+                ForEach(KitThemeMode.allCases) { m in Text(OrbitMacWords.theme(m, english: en)).tag(m) }
             }
-            .toolbar {
-                ToolbarItemGroup {
-                    if model.loading { ProgressView().controlSize(.small) }
-                    if model.page == .website {
-                        Button(action: model.goBack) { Image(systemName: "chevron.right") }.disabled(!model.canGoBack).help("السابق")
-                        Button(action: model.goForward) { Image(systemName: "chevron.left") }.disabled(!model.canGoForward).help("التالي")
-                    }
-                    Button(action: model.refresh) { Image(systemName: "arrow.clockwise") }.help("تحديث")
-                }
+            Divider()
+        }
+        CommandMenu(en ? "Orbit" : "المدار") {
+            Button(model.section.isNative ? (en ? "Check Now" : "فحص جديد") : (en ? "Reload Page" : "إعادة تحميل الصفحة")) { model.refresh() }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(model.isBusy(.refresh))
+            Button(en ? "Reload the Page" : "إعادة تحميل الموقع") { model.reloadPage() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            Divider()
+            Button(en ? "Weekly Report" : "تقرير الأسبوع") { model.sheet = .weekly }
+                .keyboardShortcut("e", modifiers: .command)
+                .disabled(model.data?.canWeekly != true)
+            Divider()
+            Button(en ? "Back" : "السابق") { model.goBack() }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(model.section != .website || !model.canGoBack)
+            Button(en ? "Forward" : "التالي") { model.goForward() }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(model.section != .website || !model.canGoForward)
+            Divider()
+            if signedIn {
+                Button(en ? "Sign Out…" : "تسجيل الخروج…") { model.confirmingLogout = true }
+            } else {
+                Button(en ? "Sign In…" : "تسجيل الدخول…") { model.beginSignIn() }
             }
         }
-        .tint(violet)
-        .environment(\.layoutDirection, .rightToLeft)
     }
 }
 
-private struct OrbitMacWebView: NSViewRepresentable {
+enum OrbitMacWords {
+    static func theme(_ m: KitThemeMode, english: Bool) -> String {
+        switch m {
+        case .auto: return english ? "Automatic" : "تلقائي"
+        case .light: return english ? "Light" : "نهاري"
+        case .dark: return english ? "Dark" : "ليلي"
+        }
+    }
+}
+
+// MARK: - The window: sidebar, toolbar, and the page kept alive underneath
+
+struct OrbitMacWindow: View {
+    @ObservedObject var model: OrbitMacModel
+    @AppStorage("orbit.mac.sidebarHidden") private var sidebarHidden = false
+    @State private var columns: NavigationSplitViewVisibility = .automatic
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let en = model.english
+        NavigationSplitView(columnVisibility: $columns) {
+            OrbitMacSidebar(model: model)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+        } detail: {
+            detail
+                .navigationTitle(model.section.title(english: en))
+                .navigationSubtitle(subtitle)
+                .toolbar { toolbar }
+        }
+        .searchable(text: $model.query, isPresented: $model.searchPresented, placement: .toolbar, prompt: Text(en ? "Search programs" : "ابحث في البرامج"))
+        .onChange(of: model.query) { _, q in
+            // Typing a search from anywhere lands on the list it searches.
+            if !q.isEmpty, model.section != .programs, model.section != .attention, model.phase.isSignedIn { model.select(.programs) }
+        }
+        .onAppear { columns = sidebarHidden ? .detailOnly : .all }
+        .onChange(of: columns) { _, v in sidebarHidden = v == .detailOnly }
+        .tint(KitTheme.accent)
+        .environment(\.oEnglish, en)
+        .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
+        .environment(\.locale, OrbitLocale.locale(english: en))
+        .overlay(alignment: .top) { toast }
+        .animation(reduceMotion ? nil : KitMotion.spring, value: model.toast)
+        .sheet(item: $model.sheet) { which in
+            Group {
+                switch which {
+                case .add: OrbitMacAddSheet(model: model)
+                case .weekly: OrbitMacWeeklySheet(model: model)
+                }
+            }
+            .environment(\.oEnglish, en)
+            .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
+            .environment(\.locale, OrbitLocale.locale(english: en))
+        }
+        .confirmationDialog(ot("تسجيل الخروج من أوربت؟", "Sign out of Orbit?"), isPresented: $model.confirmingLogout, titleVisibility: .visible) {
+            Button(ot("تسجيل الخروج", "Sign out"), role: .destructive) { Task { await model.logout() } }
+            Button(ot("إلغاء", "Cancel"), role: .cancel) {}
+        } message: {
+            Text(ot("ستحتاج رمز الدخول أو البصمة لتدخل من جديد.", "You will need your access code or passkey to sign in again."))
+        }
+    }
+
+    private var subtitle: String {
+        guard model.section.isNative, let d = model.data, d.loaded else { return "" }
+        return OPhrase.lastCheck(at: d.lastCheckAt, now: model.now.timeIntervalSince1970 * 1000, english: d.english)
+    }
+
+    /// The page is never taken out of the window (its session, its timers and its dialogs live in it). A native section is
+    /// drawn above it; «الموقع» simply lets it show.
+    private var detail: some View {
+        let native = model.section.isNative
+        return ZStack {
+            OrbitMacWebView(webView: model.webView)
+                .opacity(native ? 0 : 1)
+                .allowsHitTesting(!native)
+                .accessibilityHidden(native)
+            if native {
+                OrbitMacContent(model: model)
+                    .background(KitBackdrop().ignoresSafeArea())
+                    .transition(.opacity)
+            } else if model.navigationFailed {
+                ScrollView { OErrorState(cause: .offline, retry: { model.reloadPage() }) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(KitBackdrop().ignoresSafeArea())
+            }
+        }
+        .animation(reduceMotion ? nil : KitMotion.quick, value: native)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        let en = model.english
+        ToolbarItemGroup(placement: .primaryAction) {
+            if model.section == .website {
+                Button { model.goBack() } label: { Label(en ? "Back" : "السابق", systemImage: "chevron.backward") }
+                    .disabled(!model.canGoBack).help(en ? "Back" : "السابق")
+                Button { model.goForward() } label: { Label(en ? "Forward" : "التالي", systemImage: "chevron.forward") }
+                    .disabled(!model.canGoForward).help(en ? "Forward" : "التالي")
+                Button { model.reloadPage() } label: { Label(en ? "Reload" : "إعادة التحميل", systemImage: "arrow.clockwise") }
+                    .help(en ? "Reload the page (⇧⌘R)" : "إعادة تحميل الصفحة (⇧⌘R)")
+                if model.pageLoading { ProgressView().controlSize(.small) }
+            } else if let d = model.data {
+                if d.summary.buttonLabel != nil {
+                    Button { Task { await model.copy(scope: "all") } } label: { Label(en ? "Copy all problems" : "انسخ كل المشاكل", systemImage: "doc.on.doc") }
+                        .disabled(model.isBusy("copy-all")).help(en ? "Copy a ready text to paste into Claude (⇧⌘C)" : "ينسخ نصًّا جاهزًا للصقه في كلود (⇧⌘C)")
+                }
+                Button { model.sheet = .add } label: { Label(en ? "Add a program" : "إضافة برنامج", systemImage: "plus") }
+                    .help(en ? "Add a program (⌘N)" : "إضافة برنامج (⌘N)")
+                Button { model.refresh() } label: {
+                    if d.syncing || model.isBusy(.refresh) { ProgressView().controlSize(.small) }
+                    else { Label(en ? "Check now" : "فحص جديد", systemImage: "arrow.clockwise") }
+                }
+                .disabled(d.syncing || model.isBusy(.refresh)).help(en ? "Check every program now (⌘R)" : "افحص كل البرامج الآن (⌘R)")
+            } else {
+                Button { model.reloadPage() } label: { Label(en ? "Reload" : "إعادة التحميل", systemImage: "arrow.clockwise") }
+                    .help(en ? "Try again" : "أعد المحاولة")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var toast: some View {
+        if let t = model.toast {
+            OBanner(message: t.message, tone: t.tone == .problem ? KitTheme.danger : KitTheme.success,
+                    symbol: t.tone == .problem ? "exclamationmark.circle.fill" : "checkmark.circle.fill") { model.toast = nil }
+                .frame(maxWidth: 460)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: KitTheme.Radius.s + 2, style: .continuous))
+                .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
+                .padding(.top, 10)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .id(t.id)
+        }
+    }
+}
+
+// MARK: - Sidebar
+
+struct OrbitMacSidebar: View {
+    @ObservedObject var model: OrbitMacModel
+
+    var body: some View {
+        let en = model.english
+        List(selection: Binding<OrbitMacSection?>(get: { model.section }, set: { if let s = $0 { model.select(s) } })) {
+            Section {
+                ForEach([OrbitMacSection.orbit, .programs, .attention, .account]) { s in
+                    Label(s.title(english: en), systemImage: s.symbol)
+                        .badge(s == .attention ? model.attentionCount : s == .programs ? (model.data?.rows.count ?? 0) : 0)
+                        .tag(s)
+                }
+            } header: { Text(en ? "Your space" : "مساحتك") }
+            Section {
+                Label(OrbitMacSection.website.title(english: en), systemImage: OrbitMacSection.website.symbol).tag(OrbitMacSection.website)
+            } header: { Text(en ? "On the web" : "على الويب") }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) { brand }
+        .safeAreaInset(edge: .bottom, spacing: 0) { status }
+    }
+
+    /// The app's own icon, as it is.
+    private var brand: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 38, height: 38)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(ot("أوربت", "Orbit")).font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(KitTheme.textPrimary)
+                Text(ot("كل برامجك في مدارٍ واحد", "All your programs in one orbit")).font(.caption).foregroundStyle(KitTheme.textSecondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 10)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Who is in, and how the fleet is, at a glance.
+    @ViewBuilder
+    private var status: some View {
+        let en = model.english
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            switch model.phase {
+            case .ready(let d), .waiting(let d), .failed(let d):
+                HStack(spacing: 8) {
+                    PulseDot(tone: d.loaded ? d.summary.overall : .local)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(d.demo ? (en ? "Demo" : "العرض التجريبي") : (en ? "Operator" : "المشغّل")).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
+                        Text(d.loaded ? (d.verifiable.isEmpty ? ot("لا برامج بعد", "No programs yet") : ot("تعمل \(d.working) من \(d.verifiable.count)", "\(d.working) of \(d.verifiable.count) working"))
+                                      : ot("جارٍ قراءة الحالة…", "Reading the state…"))
+                            .font(.caption).foregroundStyle(KitTheme.textSecondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if !d.online { Image(systemName: "wifi.slash").foregroundStyle(KitTheme.warning).help(en ? "No internet connection" : "لا يوجد اتصال بالإنترنت") }
+                }
+            case .signedOut:
+                Label(en ? "Signed out" : "لم تسجّل الدخول", systemImage: "lock").font(.caption).foregroundStyle(KitTheme.textSecondary)
+            case .unreachable:
+                Label(en ? "Cannot reach Orbit" : "تعذّر الوصول إلى أوربت", systemImage: "wifi.slash").font(.caption).foregroundStyle(KitTheme.warning)
+            case .connecting, .webOnly:
+                HStack(spacing: 8) {
+                    if model.phase == .connecting { ProgressView().controlSize(.small) }
+                    Text(model.phase == .connecting ? (en ? "Connecting…" : "جارٍ الاتصال…") : (en ? "On the web" : "على الويب")).font(.caption).foregroundStyle(KitTheme.textSecondary)
+                }
+            }
+        }
+        .padding(.horizontal, 14).padding(.bottom, 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct OrbitMacWebView: NSViewRepresentable {
     let webView: WKWebView
     func makeNSView(context: Context) -> WKWebView { webView }
     func updateNSView(_ nsView: WKWebView, context: Context) {}
