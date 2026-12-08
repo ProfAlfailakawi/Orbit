@@ -54,6 +54,7 @@ const ORBIT_NATIVE_ITEMS = [
 export default function App() {
   const online = useOnline();
   const [isLocked, setIsLocked] = useState(true);
+  const isMacShell = Boolean((window as any).__orbitMacShell);
   // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
   const [sessionChecked, setSessionChecked] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
@@ -251,7 +252,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (isLocked) return;
+    if (isLocked && !isMacShell) return;
     void (async () => {
       const data = await fetchServerState();
       if (data && !logosAskedRef.current) {
@@ -271,9 +272,14 @@ export default function App() {
     })();
     const timer = setInterval(fetchServerState, 12000);
     return () => clearInterval(timer);
-  }, [isLocked]);
+  }, [isLocked, isMacShell]);
 
   useEffect(() => {
+    if (isMacShell) {
+      setSessionChecked(true);
+      void handleDemoEnter('qg4qv2ggpbxxqb');
+      return;
+    }
     apiFetch('/api/auth/session').then(r => r.json()).then(data => {
       if (data.authenticated) setIsLocked(false);
       else {

@@ -23,6 +23,9 @@ final class OrbitMacModel: NSObject, ObservableObject, WKNavigationDelegate, WKU
     @Published private(set) var connectionFailed = false
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
+    #if DEBUG
+    @Published private(set) var diagnostic = "waiting"
+    #endif
     let webView: WKWebView
     private var readSequence = 0
 
@@ -107,11 +110,15 @@ final class OrbitMacModel: NSObject, ObservableObject, WKNavigationDelegate, WKU
     private func readPage() async {
         readSequence += 1
         let sequence = readSequence
-        guard let value = try? await webView.callAsyncJavaScript("return window.__nativeData || null", arguments: [:], in: nil, contentWorld: .page),
-              let object = value as? [String: Any],
-              let json = try? JSONSerialization.data(withJSONObject: object),
-              object["gate"] == nil, object["account"] != nil,
-              let snapshot = try? JSONDecoder().decode(OData.self, from: json) else {
+        #if DEBUG
+        do {
+            let state = try await webView.callAsyncJavaScript("return JSON.stringify({marker:window.__orbitMacShell||false, data:window.__nativeData||null})", arguments: [:], in: nil, contentWorld: .page)
+            diagnostic = String(describing: state).prefix(160).description
+        } catch { diagnostic = String(describing: error) }
+        #endif
+        guard let value = try? await webView.callAsyncJavaScript("return JSON.stringify(window.__nativeData || null)", arguments: [:], in: nil, contentWorld: .page),
+              let json = value as? String,
+              let snapshot = OData.decode(json) else {
             if sequence == readSequence { data = nil }
             return
         }
