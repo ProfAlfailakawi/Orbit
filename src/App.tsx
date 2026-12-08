@@ -472,7 +472,7 @@ export default function App() {
   // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.
   const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
   useEffect(() => {
-    if (!isNativeIOS()) return;
+    if (!isNativeIOS() && !(window as any).__orbitMacShell) return;
     if (isLocked) { clearNativeData(); return; }
     publishNativeData(buildNativeData({
       demo: isDemo, locale: document.documentElement.lang || 'ar', loaded: stateLoaded,
@@ -512,7 +512,7 @@ export default function App() {
     },
   };
   useEffect(() => {
-    if (!isNativeIOS()) return;
+    if (!isNativeIOS() && !(window as any).__orbitMacShell) return;
     const offActions = registerNativeActions(async (name, arg) => (nativeRef.current.locked ? { ok: false, code: 'signed-out' } : nativeRef.current.run(name, arg)));
     // Pure server reads (logos, the weekly report, «اشرح») travel through the page's own apiFetch: its Bearer token or demo header, never Swift's.
     const offRequest = registerNativeRequest(async ({ method, path, body }) => {
