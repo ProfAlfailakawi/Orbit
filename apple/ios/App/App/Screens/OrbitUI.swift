@@ -102,13 +102,14 @@ struct OMenu: ToolbarContent {
     var destination: String
     var refresh: () -> Void
     var body: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Button { refresh() } label: { Label(en ? "Refresh" : "تحديث", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
                 Button { OrbitNative.shared.forceWeb(destination) } label: { Label(en ? "Open this screen on the web" : "افتح هذه الشاشة في الويب", systemImage: "safari") }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(en ? "More options" : "المزيد من الخيارات")
+            ShellRailButtons()
         }
     }
 }
