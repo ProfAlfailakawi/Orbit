@@ -102,7 +102,7 @@ struct OMenu: ToolbarContent {
     var destination: String
     var refresh: () -> Void
     var body: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Button { refresh() } label: { Label(en ? "Refresh" : "تحديث", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
@@ -110,6 +110,12 @@ struct OMenu: ToolbarContent {
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(en ? "More options" : "المزيد من الخيارات")
         }
+#if canImport(UIKit) // Duo rail: the shell that defines these buttons is iPhone/iPad only
+        ShellRailSpacer()
+        ToolbarItemGroup(placement: .primaryAction) {
+            ShellRailButtons()
+        }
+#endif
     }
 }
 
