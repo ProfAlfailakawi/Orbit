@@ -5,7 +5,7 @@
  * أو أول فشل في آخر سلسلة فشل لـ GitHub Actions، أو لحظة الفحص الذي رأى المشكلة. إن لم يُعرف شيء
  * فالبرنامج منحرف طوال النافذة (لا نرسمه سليمًا في ماضٍ لا نعرفه).
  */
-import type { ProgramRow, RowTone } from './fleetStatus.ts';
+import { summarize, type ProgramRow, type RowTone, type Summary } from './fleetStatus.ts';
 
 export const REWIND_HOURS = 24;
 const HOUR = 3_600_000;
@@ -63,4 +63,15 @@ export function agoLabel(hoursAgo: number): string {
   if (hoursAgo < 1) { const m = Math.max(1, Math.round(hoursAgo * 60)); return m === 1 ? 'قبل دقيقة' : m === 2 ? 'قبل دقيقتين' : m <= 10 ? `قبل ${m} دقائق` : `قبل ${m} دقيقة`; }
   const h = Math.round(hoursAgo);
   return h === 1 ? 'قبل ساعة' : h === 2 ? 'قبل ساعتين' : h <= 10 ? `قبل ${h} ساعات` : `قبل ${h} ساعة`;
+}
+
+/**
+ * The hero's words for the moment shown. Now: the live headline and «السبب:». Rewound: the headline of the fleet
+ * as it was then, under the time it describes, and the reason (which is about now) is labelled «السبب الآن:».
+ */
+export function momentText(shown: ProgramRow[], hoursBack: number, nowSummary: Summary): { when: string | null; headline: string; reasonLabel: string } {
+  if (hoursBack <= 0) return { when: null, headline: nowSummary.headline, reasonLabel: 'السبب: ' };
+  // A row that was still working then carries no early warning then.
+  const past = summarize(shown.map(r => (r.tone === 'warn' ? r : { ...r, early: false })));
+  return { when: agoLabel(hoursBack), headline: past.headline, reasonLabel: 'السبب الآن: ' };
 }

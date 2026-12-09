@@ -71,6 +71,9 @@ final class ShellModel: ObservableObject {
     /// The web dock offers quick search (admin teachers).
     @Published private(set) var canSearch = false
     @Published var pageReady = false
+    /// iPhone Duo closed: the system sets the tabs down the side (set by the web slot from the real tab bar).
+    /// Web-first tab roots read it to keep the rail's top capsule there, and only there (as in الجدول).
+    @Published var tabsOnSide = false
     @Published var request: ShellRequest?
 
     /// Signed in as a teacher = the web app renders its dock. Before that the page is shown bare.
@@ -111,8 +114,13 @@ final class ShellModel: ObservableObject {
 
     func receive(_ body: Any) {
         guard let dict = body as? [String: Any] else { return }
+        if (dict["kind"] as? String) == "orbit-ack" {
+            ackAsks((dict["n"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue })
+            return
+        }
         if (dict["kind"] as? String) == "data" {
             OrbitNative.shared.pull()
+            if !asks.isEmpty { deliverAsks() }
             return
         }
         if (dict["kind"] as? String) == "ready" {
@@ -251,24 +259,50 @@ final class ShellModel: ObservableObject {
 
     /// One program, from Siri, Shortcuts or Spotlight: the roster opens its page.
     func openProgram(_ id: String) {
-        OrbitNative.shared.programRequest = id
         open("orbit")
         askPage("{program:\(Self.quote(id))}")
     }
 
-    /// «إضافة برنامج»: the roster opens its form. Nothing is added until the person fills it in and confirms.
+    /// «إضافة برنامج»: the page opens its form. Nothing is added until the person fills it in and confirms.
     func openAddProgram() {
-        OrbitNative.shared.addRequested = true
         open("orbit")
         askPage("{add:true}")
     }
 
-    /// Web-first: the page itself opens a program or its add form (`orbit:open` in src/components/Dashboard.tsx).
+    /// Web-first: the page itself opens a program or its add form (src/native/orbitAsk.ts). An ask is not fired once
+    /// and forgotten: it waits here and is re-delivered into the page's mailbox (on sign-in, on every page ping and on
+    /// a short retry) until the page acknowledges its number, so a cold launch, a slow sign-in or a reload loses nothing.
+    private var asks: [(n: Int, detail: String)] = []
+    private var askSeq = 0
+    private var askRetry: Task<Void, Never>?
+
     private func askPage(_ detail: String) {
-        whenSignedIn { Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            self.run("window.dispatchEvent(new CustomEvent('orbit:open',{detail:\(detail)}))")
-        } }
+        askSeq += 1
+        asks.append((askSeq, detail))
+        whenSignedIn { self.deliverAsks() }
+    }
+
+    private func deliverAsks() {
+        guard signedIn, !asks.isEmpty else { return }
+        let push = asks.map { "{n:\($0.n),detail:\($0.detail)}" }.joined(separator: ",")
+        run("(function(){var q=window.__orbitAsks=window.__orbitAsks||[];[\(push)].forEach(function(a){if(!q.some(function(b){return b.n===a.n}))q.push(a)});window.dispatchEvent(new Event('orbit:ask'))})()")
+        // Until the page answers, try again every 700 ms (for at most ~20 s; a ping or sign-in re-arms it).
+        if askRetry == nil {
+            askRetry = Task { @MainActor [weak self] in
+                for _ in 0..<30 {
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    guard let self, !Task.isCancelled, !self.asks.isEmpty else { break }
+                    self.deliverAsks()
+                }
+                self?.askRetry = nil
+            }
+        }
+    }
+
+    /// The page's acknowledgement: those asks were handled (or unreadable) and are dropped.
+    private func ackAsks(_ numbers: [Int]) {
+        asks.removeAll { numbers.contains($0.n) }
+        if asks.isEmpty { askRetry?.cancel(); askRetry = nil }
     }
 
     /// The page's theme choice (account menu): «فاتح» is the default, «تلقائي» follows the
@@ -463,6 +497,7 @@ final class WebSlotController: UIViewController {
         let web = ShellModel.shared.bridge
         if view.window != nil, web.viewIfLoaded?.window == nil { adopt() }
         pinBottom()
+        noteTabsSide()
         // A fold or a sidebar can change the page's width without a window transition reaching
         // this slot (half-open iPhone Duo kept a squeezed home page). Any real size change of
         // the web view tells the page to lay out again.
@@ -478,6 +513,15 @@ final class WebSlotController: UIViewController {
 
     /// The page stops above the tab bar only while that bar runs along the bottom. When the
     /// system sets the tabs down the side (iPhone Duo closed), the page reaches the bottom edge.
+    /// Where the tabs are right now: along the bottom (iPhone) or down the side (iPhone Duo closed).
+    private func noteTabsSide() {
+        guard stopsAtBottomBar, view.window != nil, let bar = tabBarController?.tabBar else { return }
+        let frame = bar.convert(bar.bounds, to: view)
+        let bottom = !bar.isHidden && bar.window != nil && frame.width > frame.height && frame.minY > view.bounds.midY
+        let side = !bottom
+        if ShellModel.shared.tabsOnSide != side { DispatchQueue.main.async { ShellModel.shared.tabsOnSide = side } }
+    }
+
     private var bottomOverBar: Bool {
         guard stopsAtBottomBar, let bar = tabBarController?.tabBar, !bar.isHidden, bar.window != nil else { return false }
         let frame = bar.convert(bar.bounds, to: view)
@@ -659,6 +703,31 @@ struct LaunchCurtain: View {
 
 private func selectionHaptic() {
     UISelectionFeedbackGenerator().selectionChanged()
+}
+
+/// Web-first tab roots (owner, Dec 9 2026): the page fills the tab. On iPhone Duo closed (tabs down the side) the rail's
+/// top capsule stays, exactly where a native screen's toolbar used to put it; everywhere else the bar stays hidden, so
+/// nothing native sits over the page and there is no second header. The same rule as الجدول (schedule-kw).
+struct WebTabRail<Buttons: View>: ViewModifier {
+    let active: Bool
+    let buttons: () -> Buttons
+    @ObservedObject private var shell = ShellModel.shared
+    init(active: Bool = true, @ViewBuilder buttons: @escaping () -> Buttons) { self.active = active; self.buttons = buttons }
+
+    func body(content: Content) -> some View {
+        if active {
+            NavigationStack {
+                content
+                    .toolbar {
+                        if shell.tabsOnSide { ToolbarItemGroup(placement: .primaryAction) { buttons() } }
+                    }
+                    .toolbar(shell.tabsOnSide ? .visible : .hidden, for: .navigationBar)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+            }
+        } else {
+            content
+        }
+    }
 }
 
 /// iPhone (and Duo closed): the system tab bar.

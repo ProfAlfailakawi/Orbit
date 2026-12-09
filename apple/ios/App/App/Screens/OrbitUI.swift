@@ -38,6 +38,8 @@ struct OrbitContent: View {
             }
         }
         .animation(reduceMotion ? nil : KitMotion.quick, value: showsNative)
+        // A web-first tab root keeps the Duo-closed rail's top capsule («افحص الآن», «إضافة برنامج»), and only there.
+        .modifier(WebTabRail(active: placement == .tabs && !showsNative) { OrbitWebRailButtons() })
         .overlay(alignment: .bottomLeading) {
             if !showsNative, native.offersReturn(to: id) {
                 OReturnButton(id: id).padding(14).transition(.scale.combined(with: .opacity))
@@ -113,6 +115,25 @@ struct OMenu: ToolbarContent {
             ShellRailButtons()
 #endif
         }
+    }
+}
+
+/// The Duo-closed rail's top capsule on a web-first tab: the two things أوربت does from anywhere. A check only reads;
+/// «إضافة برنامج» opens the page's form and adds nothing until the person confirms there.
+struct OrbitWebRailButtons: View {
+    @ObservedObject private var native = OrbitNative.shared
+    var body: some View {
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            ShellModel.shared.checkNow()
+        } label: { Image(systemName: "arrow.clockwise") }
+        .accessibilityLabel(native.english ? "Check now" : "افحص الآن")
+        Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            ShellModel.shared.openAddProgram()
+        } label: { Image(systemName: "plus") }
+        .accessibilityLabel(native.english ? "Add a program" : "إضافة برنامج")
+        ShellRailButtons()
     }
 }
 

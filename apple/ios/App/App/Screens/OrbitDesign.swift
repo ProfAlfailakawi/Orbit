@@ -1,8 +1,6 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
 #endif
 
 // The look of أوربت on the iOS screens (this folder).
@@ -160,19 +158,11 @@ struct OAdaptiveRow<Content: View>: View {
 
 // MARK: - Program avatar: the server's logo as it is, or the web's own monogram
 
-#if canImport(UIKit)
 typealias OPlatformImage = UIImage
-#elseif canImport(AppKit)
-typealias OPlatformImage = NSImage
-#endif
 
 extension Image {
     init(oPlatform image: OPlatformImage) {
-        #if canImport(UIKit)
         self.init(uiImage: image)
-        #else
-        self.init(nsImage: image)
-        #endif
     }
 }
 

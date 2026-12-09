@@ -4,7 +4,8 @@ import { Icon, Mark } from './Mark';
 import { apiFetch } from '../core/api';
 import { displayName } from '../core/displayName';
 import { buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
-import { REWIND_HOURS, agoLabel, driftMarks, driftStart, toneAt } from '../core/rewind';
+import { listenForAsks } from '../native/orbitAsk';
+import { REWIND_HOURS, agoLabel, driftMarks, driftStart, momentText, toneAt } from '../core/rewind';
 
 export type Logos = Record<string, { src: string }>;
 export interface Explanation { mode: 'rules' | 'gemini'; urgency: string; meaning: string; action: string; text?: string }
@@ -239,15 +240,11 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
   }, [addOpen]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // The iOS app is web-first: Siri, Spotlight and widgets ask the page itself to open a program or the add form.
-  useEffect(() => {
-    const onOpen = (event: Event) => {
-      const detail = (event as CustomEvent<{ program?: unknown; add?: unknown }>).detail || {};
-      if (typeof detail.program === 'string') { setSelectedId(detail.program); document.querySelector('.hero')?.scrollIntoView({ block: 'start' }); }
-      if (detail.add === true) setAddOpen(true);
-    };
-    window.addEventListener('orbit:open', onOpen);
-    return () => window.removeEventListener('orbit:open', onOpen);
-  }, []);
+  // The asks wait in a mailbox until this page is mounted and acknowledges them (src/native/orbitAsk.ts).
+  useEffect(() => listenForAsks(ask => {
+    if (ask.program) { setSelectedId(ask.program); document.querySelector('.hero')?.scrollIntoView({ block: 'start' }); }
+    if (ask.add) setAddOpen(true);
+  }), []);
 
   const copy = async (scope: 'all' | string) => {
     const text = buildCopyText(rows, scope);
@@ -303,6 +300,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
   // The sky follows the moment shown: rewind to before the first drift and the red aura fades to calm.
   const heroTone = hoursBack === 0 ? summary.tone : shown.some(r => r.tone === 'bad') ? 'bad' : shown.some(r => r.tone === 'warn') ? 'warn' : 'ok';
   const names = Object.fromEntries(rows.map(r => [r.platform.id, shortName(r.platform)]));
+  const moment = momentText(shown, hoursBack, summary);
 
   return (
     <main className="page">
@@ -347,8 +345,9 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
               )}
             </div>
           )}
-          <h1>{summary.headline}</h1>
-          {summary.reason && <p className="reason">{'السبب: ' + summary.reason}</p>}
+          {moment.when && <p className="hero-when"><Icon name="history" size={14} />{moment.when}</p>}
+          <h1>{moment.headline}</h1>
+          {summary.reason && <p className="reason">{moment.reasonLabel + summary.reason}</p>}
           <p className="hero-muted" aria-live="polite"><span className="pulse" aria-hidden="true" />{lastCheckLabel(platforms)}</p>
           {rows.length > 0 && <Rewind hoursBack={hoursBack} onChange={setHoursBack} marks={marks} names={names} working={shownWorking} total={verifiable.length} />}
           {rows.length > 0 && (
