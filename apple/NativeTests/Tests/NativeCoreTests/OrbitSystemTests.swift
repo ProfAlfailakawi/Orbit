@@ -68,7 +68,8 @@ final class OrbitSystemTests: XCTestCase {
         let rows = (0..<150).map { ORow(id: "p\($0)", name: "N\($0)", tone: .ok, text: "t\($0)") }
         let e = OrbitSpotlight.entries(from: data(rows: rows))
         XCTAssertEqual(e.count, OrbitSpotlight.limit)
-        XCTAssertEqual(e.first, OrbitSpotlight.Entry(id: "p0", title: "N0", detail: "t0"))
+        XCTAssertEqual(e.first?.id, "p0"); XCTAssertEqual(e.first?.title, "N0"); XCTAssertEqual(e.first?.detail, "t0")
+        XCTAssertEqual(Array(e.first?.keywords.prefix(3) ?? []), ["N0", "Orbit", "أوربت"])
     }
 
     func testShellWordsFollowThePageLanguage() {

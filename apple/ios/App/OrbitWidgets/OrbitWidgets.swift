@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -15,20 +16,67 @@ struct OrbitWidgetsBundle: WidgetBundle {
 struct OrbitEntry: TimelineEntry {
     let date: Date
     let briefing: OrbitBriefing?
+    /// A Focus asked for no program names: the reading is already masked; the widget shows a quiet mark.
+    var quiet = false
+    /// Which problem the small widget spotlights («التالي» moves it).
+    var spot = 0
+}
+
+/// The widget's own memory (the extension's defaults: nothing the app reads, nothing shared).
+enum OrbitWidgetMemory {
+    static let spotKey = "orbit.widget.spot"
+    static var spot: Int {
+        get { UserDefaults.standard.integer(forKey: spotKey) }
+        set { UserDefaults.standard.set(newValue, forKey: spotKey) }
+    }
 }
 
 struct OrbitProvider: TimelineProvider {
     func placeholder(in context: Context) -> OrbitEntry { OrbitEntry(date: Date(), briefing: Self.sample) }
     func getSnapshot(in context: Context, completion: @escaping (OrbitEntry) -> Void) {
-        completion(OrbitEntry(date: Date(), briefing: OrbitShared.readBriefing() ?? (context.isPreview ? Self.sample : nil)))
+        completion(Self.entry(fallback: context.isPreview ? Self.sample : nil))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<OrbitEntry>) -> Void) {
         let now = Date()
-        completion(Timeline(entries: [OrbitEntry(date: now, briefing: OrbitShared.readBriefing())], policy: .after(now.addingTimeInterval(30 * 60))))
+        completion(Timeline(entries: [Self.entry(now: now)], policy: .after(now.addingTimeInterval(30 * 60))))
+    }
+    /// The shared reading as the current Focus lets it show.
+    static func entry(now: Date = Date(), fallback: OrbitBriefing? = nil) -> OrbitEntry {
+        let focus = OrbitShared.readFocus()
+        let b = OrbitShared.readBriefing().map { focus.apply(to: $0) } ?? fallback
+        return OrbitEntry(date: now, briefing: b, quiet: focus.hideNames,
+                          spot: OrbitShared.spot(OrbitWidgetMemory.spot, count: b?.problems.count ?? 0))
     }
     static let sample = OrbitBriefing(
         account: "", updatedAt: Date(), tone: "warn", headline: "يوجد برنامج واحد فيه مشكلة", detail: "الموقع بطيء الظهور",
         bad: 0, warn: 1, working: 4, total: 5, problems: [.init(name: "مثال", tone: "warn")], english: false, destination: "roster")
+}
+
+// MARK: - Interactive (iOS 17): buttons that act inside the widget, on the reading it already holds
+
+/// «التالي»: the small widget moves to the next program that needs a look. Runs in the widget; touches only its own memory.
+@available(iOS 17.0, *)
+struct OrbitNextProblemIntent: AppIntent {
+    static let title: LocalizedStringResource = "البرنامج التالي · Next program"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        let count = OrbitShared.readBriefing()?.problems.count ?? 0
+        OrbitWidgetMemory.spot = OrbitShared.nextSpot(OrbitWidgetMemory.spot, count: count)
+        return .result()
+    }
+}
+
+/// «حدّث»: reads the shared reading again (the app may have written a newer one since the last timeline).
+@available(iOS 17.0, *)
+struct OrbitReloadWidgetIntent: AppIntent {
+    static let title: LocalizedStringResource = "حدّث الودجت · Refresh widget"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        WidgetCenter.shared.reloadTimelines(ofKind: "OrbitStatus")
+        return .result()
+    }
 }
 
 struct OrbitStatusWidget: Widget {
@@ -105,22 +153,85 @@ struct OrbitStatusView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// The header: the app's name in the reading's tone, and a moon while a Focus keeps names off the widget.
+    private var header: some View {
+        HStack(spacing: 4) {
             Label(name, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(entry.briefing?.tone ?? "none"))
             Spacer(minLength: 0)
+            if entry.quiet {
+                Image(systemName: "moon.fill").font(.caption2).foregroundStyle(OrbitPalette.muted)
+                    .accessibilityLabel(say("وضع التركيز: بلا أسماء", "Focus: no names"))
+            }
+        }
+    }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header
+            Spacer(minLength: 0)
             if let b = entry.briefing {
-                Text(b.headline).font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(3).privacySensitive()
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
+                Text(b.headline).font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(b.problems.isEmpty ? 3 : 2).privacySensitive()
+                if b.problems.isEmpty {
+                    if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
+                } else { spotlight(b) }
             } else { Text(say("افتح أوربت", "Open Orbit")).font(.headline).foregroundStyle(OrbitPalette.ink) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
+    /// One program that needs a look; with two or more, «التالي» steps through them in place (iOS 17).
+    @ViewBuilder private func spotlight(_ b: OrbitBriefing) -> some View {
+        let i = min(entry.spot, b.problems.count - 1)
+        let p = b.problems[i]
+        HStack(spacing: 6) {
+            Label(p.name, systemImage: "circle.fill").font(.caption.weight(.medium)).foregroundStyle(OrbitPalette.tone(p.tone))
+                .lineLimit(1).privacySensitive()
+                .environment(\.layoutDirection, .leftToRight)
+                .frame(maxWidth: .infinity, alignment: en ? .leading : .trailing)
+            if b.problems.count > 1, #available(iOS 17.0, *) {
+                Button(intent: OrbitNextProblemIntent()) {
+                    HStack(spacing: 2) {
+                        Text(verbatim: "\(i + 1)/\(b.problems.count)").font(.caption2.weight(.semibold).monospacedDigit())
+                        Image(systemName: en ? "chevron.right" : "chevron.left").font(.caption2.weight(.bold))
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    .padding(.horizontal, 6).padding(.vertical, 3)
+                    .background(Capsule().fill(OrbitPalette.ink.opacity(0.12)))
+                    .foregroundStyle(OrbitPalette.ink)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(say("البرنامج التالي", "Next program"))
+            }
+        }
+    }
+
+    /// Medium: «افحص الآن» opens Orbit and checks again; «حدّث» re-reads in place (iOS 17).
+    private var actions: some View {
+        HStack(spacing: 6) {
+            Link(destination: OrbitLink.checkURL) {
+                Label(say("افحص", "Check"), systemImage: "arrow.clockwise")
+                    .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(Capsule().fill(OrbitPalette.indigo))
+                    .foregroundStyle(Color.white)
+            }
+            .accessibilityLabel(say("افحص الآن", "Check now"))
+            if #available(iOS 17.0, *) {
+                Button(intent: OrbitReloadWidgetIntent()) {
+                    Image(systemName: "arrow.triangle.2.circlepath").font(.caption.weight(.semibold))
+                        .padding(5).background(Circle().fill(OrbitPalette.ink.opacity(0.12)))
+                        .foregroundStyle(OrbitPalette.ink)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(say("حدّث الودجت", "Refresh widget"))
+            }
+        }
+    }
+
     private var medium: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Label(name, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(entry.briefing?.tone ?? "none"))
+                header
                 Spacer(minLength: 0)
                 if let b = entry.briefing {
                     Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink).lineLimit(2).privacySensitive()
@@ -136,8 +247,11 @@ struct OrbitStatusView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     stat(b.working, say("تعمل", "Working"), OrbitPalette.ok)
                     stat(b.bad + b.warn, say("تحتاج نظرة", "Need a look"), (b.bad + b.warn) > 0 ? OrbitPalette.warn : OrbitPalette.muted)
+                    Spacer(minLength: 0)
+                    actions
                 }
                 .frame(width: 104, alignment: .leading)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
     }

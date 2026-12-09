@@ -141,14 +141,20 @@ final class OrbitNative: ObservableObject {
         let entries = OrbitSpotlight.entries(from: d)
         guard entries != lastSpotlight else { return }
         lastSpotlight = entries
+        // Siri and Shortcuts learn the new program names for the «افتح <برنامج>» phrase.
+        OrbitShortcuts.updateAppShortcutParameters()
         let en = d.english
         let items = entries.map { e -> CSSearchableItem in
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = e.title
             a.contentDescription = e.detail.isEmpty ? (en ? "Orbit" : "أوربت") : e.detail
-            a.keywords = [e.title, "Orbit", "أوربت"]
+            a.keywords = e.keywords
             let item = CSSearchableItem(uniqueIdentifier: OrbitSpotlight.programPrefix + e.id, domainIdentifier: OrbitSpotlight.domain, attributeSet: a)
             item.expirationDate = Date().addingTimeInterval(14 * 24 * 3600)   // a stale entry never outlives its reading
+            // iOS 18: the result is the same program Shortcuts and Siri know (`OrbitProgramEntity`), so «open it» works from Spotlight.
+            if #available(iOS 18.0, *), let row = d.rows.first(where: { $0.id == e.id }) {
+                item.associateAppEntity(OrbitProgramEntity(OrbitIntentLogic.Program(id: row.id, name: row.name, detail: row.text, tone: row.tone)), priority: row.tone.rank == 0 ? 2 : 1)
+            }
             return item
         }
         let index = CSSearchableIndex.default()
@@ -361,8 +367,12 @@ enum OrbitLiveActivity {
         let running = all.filter { $0.activityState == .active || $0.activityState == .stale }
         for extra in running.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
         let current = running.first
-        switch OrbitLive.decide(usable: OrbitLive.usable(d), bad: d.count(.bad), running: current != nil) {
-        case .none, .end: break
+        let quiet = OrbitShared.readFocus().quietLockScreen
+        switch OrbitLive.decide(usable: OrbitLive.usable(d), bad: d.count(.bad), running: current != nil, quiet: quiet) {
+        case .none: break
+        case .end:
+            // A Focus asked for a quiet Lock Screen: the card leaves now; the next reading after the Focus ends brings it back.
+            if let current { Task { await current.end(nil, dismissalPolicy: .immediate) } }
         case .start:
             guard let state = OrbitLive.incident(from: d, since: now, now: now) else { return }
             // A «back to normal» card still on screen from the last incident makes way for the new one.
