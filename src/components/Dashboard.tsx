@@ -4,6 +4,8 @@ import { Icon, Mark } from './Mark';
 import { apiFetch } from '../core/api';
 import { displayName } from '../core/displayName';
 import { buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
+import { listenForAsks } from '../native/orbitAsk';
+import { REWIND_HOURS, agoLabel, driftMarks, driftStart, momentText, toneAt } from '../core/rewind';
 
 export type Logos = Record<string, { src: string }>;
 export interface Explanation { mode: 'rules' | 'gemini'; urgency: string; meaning: string; action: string; text?: string }
@@ -66,8 +68,10 @@ function Avatar({ platform, src }: { platform: PlatformRecord; src?: string }) {
   );
 }
 
-function Orbit({ rows, logos, working, total, selectedId, onSelect }: {
+function Orbit({ rows, logos, working, total, selectedId, onSelect, rewound = null }: {
   rows: ProgramRow[]; logos: Logos; working: number; total: number; selectedId: string | null; onSelect: (id: string | null) => void;
+  /** «إعادة المدار»: the label of the moment shown, when it is not now. */
+  rewound?: string | null;
 }) {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const active = rows.find(r => r.platform.id === (hoverId ?? selectedId));
@@ -81,7 +85,7 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect }: {
   const frac = total ? working / total : 0;
   const arc = 2 * Math.PI * 74;
   return (
-    <div className={'orbit' + (selectedId ? ' has-sel' : '') + (total && working === total ? ' is-calm' : '')} role="group" aria-label="برامجك" onClick={event => { if (event.target === event.currentTarget) onSelect(null); }}>
+    <div className={'orbit' + (selectedId ? ' has-sel' : '') + (total && working === total ? ' is-calm' : '') + (rewound ? ' is-rewound' : '')} role="group" aria-label="برامجك" onClick={event => { if (event.target === event.currentTarget) onSelect(null); }}>
       <svg className="orbit-art" viewBox="0 0 360 360" aria-hidden="true">
         <defs>
           <radialGradient id="orb-glow" cx="50%" cy="50%" r="50%">
@@ -105,7 +109,7 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect }: {
           </>
         ) : (
           <>
-            <i>ORBIT ONE</i>
+            <i>{rewound ?? 'ORBIT ONE'}</i>
             <b>{total ? working : '—'}</b>
             <small>{total ? (working === total ? 'كلها تعمل، كل شيء بخير' : `تعمل من ${total}`) : 'لا برامج'}</small>
           </>
@@ -136,6 +140,50 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect }: {
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * «إعادة المدار»: one track, 24 hours wide. Drag it back and every planet takes the state it had then; the marks on the
+ * track are the moments a planet drifted. Nothing animates by itself, so Reduce Motion needs no special case.
+ */
+function Rewind({ hoursBack, onChange, marks, names, working, total }: {
+  hoursBack: number; onChange: (h: number) => void; marks: ReturnType<typeof driftMarks>; names: Record<string, string>; working: number; total: number;
+}) {
+  const last = useRef(hoursBack);
+  const move = (next: number) => {
+    // A light tick when the thumb crosses a drift, where the device can (Android, the iOS app's web view ignores it).
+    if (marks.some(m => (m.hoursAgo - last.current) * (m.hoursAgo - next) <= 0 && last.current !== next)) navigator.vibrate?.(8);
+    last.current = next;
+    onChange(next);
+  };
+  const live = hoursBack === 0;
+  const status = live
+    ? (marks.length ? `انحرف ${marks.length === 1 ? 'برنامج واحد' : marks.length === 2 ? 'برنامجان' : `${marks.length} برامج`} خلال 24 ساعة` : 'لم ينحرف شيء خلال 24 ساعة')
+    : `${agoLabel(hoursBack)}: ${total ? `${working} من ${total} تعمل` : 'لا برامج'}`;
+  return (
+    <div className={'rewind' + (live ? '' : ' is-back')}>
+      <div className="rewind-head">
+        <span className="rewind-title"><Icon name="history" size={16} />أعد المدار</span>
+        <span className="rewind-status" aria-live="polite">{status}</span>
+        {!live && <button type="button" className="rewind-now" onClick={() => move(0)}>الآن</button>}
+      </div>
+      <div className="rewind-track">
+        <input type="range" min={0} max={REWIND_HOURS} step={0.25} value={hoursBack} dir="rtl"
+          aria-label="اسحب للخلف لترى حال البرامج قبل ساعات" aria-valuetext={live ? 'الآن' : agoLabel(hoursBack)}
+          style={{ '--p': `${(hoursBack / REWIND_HOURS) * 100}%` } as React.CSSProperties}
+          onChange={event => move(Number(event.target.value))} />
+        <ol className="rewind-marks" aria-label="لحظات الانحراف">
+          {marks.map(m => (
+            <li key={m.id} className={'rewind-mark rewind-mark-' + m.tone} style={{ insetInlineStart: `${(m.hoursAgo / REWIND_HOURS) * 100}%` }}>
+              <button type="button" aria-label={`${names[m.id] ?? m.id} انحرف ${agoLabel(m.hoursAgo)}`} title={`${names[m.id] ?? m.id} · ${agoLabel(m.hoursAgo)}`}
+                onClick={() => move(Math.min(REWIND_HOURS, Math.ceil(m.hoursAgo * 4) / 4))} />
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="rewind-scale" aria-hidden="true"><span>الآن</span><span>قبل 12 ساعة</span><span>قبل 24 ساعة</span></div>
     </div>
   );
 }
@@ -191,6 +239,12 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
     nameRef.current?.focus({ preventScroll: true });
   }, [addOpen]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // The iOS app is web-first: Siri, Spotlight and widgets ask the page itself to open a program or the add form.
+  // The asks wait in a mailbox until this page is mounted and acknowledges them (src/native/orbitAsk.ts).
+  useEffect(() => listenForAsks(ask => {
+    if (ask.program) { setSelectedId(ask.program); document.querySelector('.hero')?.scrollIntoView({ block: 'start' }); }
+    if (ask.add) setAddOpen(true);
+  }), []);
 
   const copy = async (scope: 'all' | string) => {
     const text = buildCopyText(rows, scope);
@@ -234,9 +288,23 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
   const working = verifiable.filter(r => r.tone === 'ok').length;
   const selected = rows.find(r => r.platform.id === selectedId);
 
+  // «إعادة المدار»: the rows as they were `hoursBack` hours ago (now = 0). The clock is read once per render, never in a loop.
+  const [hoursBack, setHoursBack] = useState(0);
+  const now = Date.now();
+  const marks = driftMarks(rows, now);
+  const shown = hoursBack === 0 ? rows : rows.map(row => {
+    const tone = toneAt(row, now - hoursBack * 3_600_000, driftStart(row, now));
+    return tone === row.tone ? row : { ...row, tone, text: 'كان يعمل حينها' };
+  });
+  const shownWorking = shown.filter(r => r.tone === 'ok').length;
+  // The sky follows the moment shown: rewind to before the first drift and the red aura fades to calm.
+  const heroTone = hoursBack === 0 ? summary.tone : shown.some(r => r.tone === 'bad') ? 'bad' : shown.some(r => r.tone === 'warn') ? 'warn' : 'ok';
+  const names = Object.fromEntries(rows.map(r => [r.platform.id, shortName(r.platform)]));
+  const moment = momentText(shown, hoursBack, summary);
+
   return (
     <main className="page">
-      <section className={'summary hero hero-' + summary.tone}>
+      <section className={'summary hero hero-' + heroTone}>
         <div className="hero-stars" aria-hidden="true" />
         <div className="hero-aura" aria-hidden="true" />
         <div className="hero-text">
@@ -277,13 +345,15 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
               )}
             </div>
           )}
-          <h1>{summary.headline}</h1>
-          {summary.reason && <p className="reason">{'السبب: ' + summary.reason}</p>}
+          {moment.when && <p className="hero-when"><Icon name="history" size={14} />{moment.when}</p>}
+          <h1>{moment.headline}</h1>
+          {summary.reason && <p className="reason">{moment.reasonLabel + summary.reason}</p>}
           <p className="hero-muted" aria-live="polite"><span className="pulse" aria-hidden="true" />{lastCheckLabel(platforms)}</p>
+          {rows.length > 0 && <Rewind hoursBack={hoursBack} onChange={setHoursBack} marks={marks} names={names} working={shownWorking} total={verifiable.length} />}
           {rows.length > 0 && (
             <ul className="tally" aria-label="ملخص الحالة">
               {([['ok', 'تعمل'], ['bad', 'مشاكل'], ['warn', 'تنبيهات'], ['local', 'محلية']] as const).map(([tone, label]) => {
-                const n = rows.filter(r => r.tone === tone).length;
+                const n = shown.filter(r => r.tone === tone).length;
                 return n > 0 ? <li key={tone} className={'tally-' + tone}><b>{n}</b><span>{label}</span></li> : null;
               })}
             </ul>
@@ -295,7 +365,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
           )}
           {tokenMissing && <p className="notice">لم يُضبط توكن GitHub على الخادم، لذلك لا تُقرأ المستودعات الخاصة.</p>}
         </div>
-        <Orbit rows={rows} logos={logos} working={working} total={verifiable.length} selectedId={selectedId} onSelect={setSelectedId} />
+        <Orbit rows={shown} logos={logos} working={hoursBack === 0 ? working : shownWorking} total={verifiable.length} selectedId={selectedId} onSelect={setSelectedId} rewound={hoursBack === 0 ? null : agoLabel(hoursBack)} />
       </section>
 
       {/* The context page: always rendered, so nothing remounts when the window crosses into or out of the book spread. */}

@@ -1,13 +1,10 @@
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
 #endif
 
-// The look of أوربت that both Apple apps share: the iOS screens (this folder) and the Mac command center (apple/macos).
+// The look of أوربت on the iOS screens (this folder).
 // Nothing here knows about a shell, a web view or a session: tones, the hero, the designed states and the orbit itself.
-// Keep this file free of UIKit-only API (it is compiled into the macOS target as it is).
 
 // MARK: - أوربت's identity for the shared kit
 
@@ -141,7 +138,7 @@ extension OTone {
     }
 }
 
-/// The reading width on a wide screen (iPad, Mac, Duo open): content never stretches edge to edge.
+/// The reading width on a wide screen (iPad, Duo open): content never stretches edge to edge.
 struct OReadable: ViewModifier {
     var maxWidth: CGFloat = 980
     func body(content: Content) -> some View { content.frame(maxWidth: maxWidth).frame(maxWidth: .infinity) }
@@ -161,23 +158,15 @@ struct OAdaptiveRow<Content: View>: View {
 
 // MARK: - Program avatar: the server's logo as it is, or the web's own monogram
 
-#if canImport(UIKit)
 typealias OPlatformImage = UIImage
-#elseif canImport(AppKit)
-typealias OPlatformImage = NSImage
-#endif
 
 extension Image {
     init(oPlatform image: OPlatformImage) {
-        #if canImport(UIKit)
         self.init(uiImage: image)
-        #else
-        self.init(nsImage: image)
-        #endif
     }
 }
 
-/// The logos the avatars draw, by program id. Whoever reads them from the page (the iOS store, the Mac model) puts them here;
+/// The logos the avatars draw, by program id. Whoever reads them from the page (the iOS store) puts them here;
 /// they are cleared with the account.
 @MainActor
 final class OLogoBook: ObservableObject {

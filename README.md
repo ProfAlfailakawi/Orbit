@@ -43,7 +43,7 @@
 | صفحة «نُحدّث البرنامج» | بدل صفحة Google الإنجليزية أثناء النشر: صفحة بهوية أوربت تعود تلقائيًا عند رجوع الخادم | [/updating.html](https://orbitq8.web.app/updating.html) | [public/updating.html](public/updating.html)، [src/core/updatingNotice.ts](src/core/updatingNotice.ts) | يعمل |
 | PWA والتصميم | قابل للتثبيت، RTL، فاتح وداكن حسب الجهاز، تخطيط حسب عرض النافذة (منها أوضاع iPhone Duo) | [/manifest.json](https://orbitq8.web.app/manifest.json) | [public/manifest.json](public/manifest.json)، [public/sw.js](public/sw.js)، [src/app.css](src/app.css) | يعمل |
 | سياسة الخصوصية | صفحة مستقلة غير مربوطة من الواجهة (لمتطلبات المتجر) | [/privacy-policy.html](https://orbitq8.web.app/privacy-policy.html) | [public/privacy-policy.html](public/privacy-policy.html) | يعمل |
-| تطبيق Apple (iOS / iPadOS / Mac) | غلاف Capacitor أصلي معزول يفتح `orbitq8.web.app` مع شريط عدم الاتصال والسحب للتحديث، وسكربت إصدار (preflight/build-sim/archive/upload) وبيانات المتجر | — | [apple/](apple/)، [apple/apple-release.sh](apple/apple-release.sh)، [apple/ios/App/App/MainViewController.swift](apple/ios/App/App/MainViewController.swift)، [apple-release/](apple-release/) | تجريبي (لم يُنشر في المتجر؛ يحتاج Xcode على Mac) |
+| تطبيق Apple (iOS / iPadOS) | غلاف Capacitor أصلي معزول يفتح `orbitq8.web.app` مع شريط عدم الاتصال والسحب للتحديث، وسكربت إصدار (preflight/build-sim/archive/upload) وبيانات المتجر | — | [apple/](apple/)، [apple/apple-release.sh](apple/apple-release.sh)، [apple/ios/App/App/MainViewController.swift](apple/ios/App/App/MainViewController.swift)، [apple-release/](apple-release/) | تجريبي (لم يُنشر في المتجر؛ يحتاج Xcode على Mac) |
 
 ## البنية
 

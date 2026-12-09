@@ -14,17 +14,8 @@ export const isNativeIOS = (): boolean => {
   try { return isNativeShell() && capacitor()?.getPlatform?.() === 'ios'; } catch { return false; }
 };
 
-/**
- * داخل تطبيق Mac الأصلي (apple/macos): الغلاف يضع `window.__orbitMacShell` قبل تحميل الصفحة.
- * العلامة لا تغيّر الدخول ولا الجلسة ولا تفتح العرض التجريبي: الصفحة تسلك مسار `/api/auth/session` نفسه كالمتصفح وiOS،
- * وكل ما تفعله العلامة أن تنشر الصفحة لقطة القراءة للشاشات الأصلية (بعد دخول حقيقي فقط).
- */
-export const isMacShell = (): boolean => {
-  try { return (globalThis as unknown as { __orbitMacShell?: unknown }).__orbitMacShell === true; } catch { return false; }
-};
-
-/** من يقرأ لقطة الشاشات الأصلية (`window.__nativeData`) وأفعالها: تطبيق iOS وتطبيق Mac فقط. */
-export const publishesNativeData = (): boolean => isNativeIOS() || isMacShell();
+/** من يقرأ لقطة الشاشات الأصلية (`window.__nativeData`) وأفعالها: تطبيق iOS فقط. */
+export const publishesNativeData = (): boolean => isNativeIOS();
 
 export const PUSH_BLOCKED_NATIVE = 'التنبيهات محجوبة. فعّلها من «الإعدادات ‹ الإشعارات ‹ Orbit».';
 export const PUSH_BLOCKED_WEB = 'التنبيهات محجوبة. فعّلها من إعدادات المتصفح لهذا الموقع.';

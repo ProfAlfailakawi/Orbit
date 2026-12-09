@@ -9,7 +9,7 @@
 
 | المنصة | المعرّف | المكان |
 |---|---|---|
-| Apple (Capacitor: iPhone / iPad / Mac) | `com.dralfailakawi.orbit` | `apple/` في هذا المستودع |
+| Apple (Capacitor: iPhone / iPad) | `com.dralfailakawi.orbit` | `apple/` في هذا المستودع |
 | Google Play (Capacitor Android) | `kw.edu.orbit.app` | `google/` في هذا المستودع |
 
 الموقع الحي: https://orbitq8.web.app. قشرة Capacitor تحمّله مباشرة عبر `server.url`، فكل ما يُنشر على الموقع يصل إلى مستخدمي التطبيق فورًا دون مراجعة متجر.

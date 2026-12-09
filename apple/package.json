@@ -2,7 +2,7 @@
   "name": "apple-shell",
   "private": true,
   "version": "1.0.0",
-  "description": "Native iOS/iPadOS/macOS (Apple silicon) shell. Isolated from the web build: nothing here is bundled into the production site.",
+  "description": "Native iOS/iPadOS shell. Isolated from the web build: nothing here is bundled into the production site.",
   "scripts": {
     "sync": "cap sync ios",
     "open": "cap open ios"

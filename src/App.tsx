@@ -469,7 +469,7 @@ export default function App() {
     publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
 
-  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. وتطبيق Mac (apple/macos) يقرأ اللقطة نفسها بالجلسة الحقيقية نفسها. أندرويد والمتصفح لا يقرآن شيئًا.
+  // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.
   const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
   useEffect(() => {
     if (!publishesNativeData()) return;
