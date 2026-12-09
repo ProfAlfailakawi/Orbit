@@ -1111,3 +1111,7 @@ html:not([data-theme="dark"]) .rewind.is-back { background: rgba(10, 111, 92, .0
 .orbit.is-rewound .sat-dot { transition: filter .35s ease, box-shadow .35s ease; filter: saturate(.75); }
 .orbit.is-rewound .ring, .orbit.is-rewound .sat-in { animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) { .rewind, .rewind-track input::-webkit-slider-thumb, .orbit.is-rewound .sat-dot { transition: none; } }
+
+/* iPhone Duo closed, a web tab under the rail's native bar (NativeShell sets html[data-duo-rail="1"] while that bar shows):
+   the web view already starts below the bar, so the page's own top reserve would be a second gap. Bar hidden: unchanged. */
+html[data-device="duo"][data-duo-rail="1"] { --duo-widget-h: 0px; --duo-extra: 0px; }

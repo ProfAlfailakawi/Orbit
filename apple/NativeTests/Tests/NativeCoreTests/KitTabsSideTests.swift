@@ -24,3 +24,18 @@ final class KitTabsSideTests: XCTestCase {
         XCTAssertFalse(KitTabsSide.onSide(visible: true, inWindow: true, frame: CGRect(x: 0, y: 0, width: 80, height: 80)))
     }
 }
+
+/// The web view starts below the Duo-closed rail's bar, never under it (KitTabsSide.inset, used by pinUnderRail()).
+final class KitRailInsetTests: XCTestCase {
+    func testNoBarMeansNoInset() {
+        XCTAssertEqual(KitTabsSide.inset(underBar: nil, safeTop: 47), 0)
+        XCTAssertEqual(KitTabsSide.inset(underBar: .zero, safeTop: 47), 0)
+    }
+
+    func testTheWebViewClearsTheBar() {
+        // Safe area stops at the status bar (47); the bar runs to 91: the page starts 44 lower.
+        XCTAssertEqual(KitTabsSide.inset(underBar: CGRect(x: 0, y: 47, width: 300, height: 44), safeTop: 47), 44)
+        // Safe area already includes the bar: nothing extra.
+        XCTAssertEqual(KitTabsSide.inset(underBar: CGRect(x: 0, y: 47, width: 300, height: 44), safeTop: 91), 0)
+    }
+}

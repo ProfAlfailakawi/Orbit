@@ -125,6 +125,7 @@ final class ShellModel: ObservableObject {
         }
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
+            if duoRail { run(Self.duoRailJS(true)) }
             #if DEBUG
             ShellDebug.readyHook(signedIn: signedIn)
             #endif
@@ -339,6 +340,17 @@ final class ShellModel: ObservableObject {
         run("window.__nativeShell && window.__nativeShell.place(\(Self.quote(placement.rawValue)))")
     }
 
+    /// Whether the Duo-closed rail's bar is over the current web tab (set by the web slot).
+    private(set) var duoRail = false
+    func setDuoRail(_ on: Bool) {
+        guard on != duoRail else { return }
+        duoRail = on
+        run(Self.duoRailJS(on))
+    }
+    static func duoRailJS(_ on: Bool) -> String {
+        on ? "document.documentElement.setAttribute('data-duo-rail','1')" : "document.documentElement.removeAttribute('data-duo-rail')"
+    }
+
     private func run(_ js: String) {
         bridge.webView?.evaluateJavaScript(js, completionHandler: nil)
     }
@@ -474,6 +486,23 @@ final class WebSlotController: UIViewController {
     /// iPhone tabs: the page ends above the glass tab bar, so no web control sits under it.
     var stopsAtBottomBar = false
     private var bottom: NSLayoutConstraint?
+    private var top: NSLayoutConstraint?
+
+    /// iPhone Duo closed, a web tab with the rail's bar showing: the page starts below the bar, never under it (the bar
+    /// takes taps across its frame), and <html data-duo-rail="1"> tells the page to drop its own top reserve. Bar hidden:
+    /// nothing changes (constant 0, no attribute).
+    private func pinUnderRail() {
+        let web = ShellModel.shared.bridge
+        guard web.parent === self, let top else { return }
+        var barFrame: CGRect?
+        if placement == .tabs, let nav = navigationController, !nav.isNavigationBarHidden,
+           !nav.navigationBar.isHidden, nav.navigationBar.window != nil {
+            barFrame = nav.navigationBar.convert(nav.navigationBar.bounds, to: view)
+        }
+        let under = KitTabsSide.inset(underBar: barFrame, safeTop: view.safeAreaInsets.top)
+        if top.constant != under { top.constant = under }
+        ShellModel.shared.setDuoRail(barFrame.map { $0.height > 0 } ?? false)
+    }
     private var bottomIsOverBar = false
 
     override func viewDidLoad() {
@@ -498,6 +527,7 @@ final class WebSlotController: UIViewController {
         if view.window != nil, web.viewIfLoaded?.window == nil { adopt() }
         pinBottom()
         noteTabsSide()
+        pinUnderRail()
         // A fold or a sidebar can change the page's width without a window transition reaching
         // this slot (half-open iPhone Duo kept a squeezed home page). Any real size change of
         // the web view tells the page to lay out again.
@@ -559,10 +589,12 @@ final class WebSlotController: UIViewController {
         let b = web.view.bottomAnchor.constraint(equalTo: bottomAnchor)
         bottom = b
         bottomIsOverBar = stopsAtBottomBar
+        let t = web.view.topAnchor.constraint(equalTo: placement == .bare ? view.topAnchor : view.safeAreaLayoutGuide.topAnchor)
+        top = t
         NSLayoutConstraint.activate([
             // Inside the shell the page starts under the status bar, never behind it: the web
             // header has no safe-area padding of its own. Signed out, the page is shown as before.
-            web.view.topAnchor.constraint(equalTo: placement == .bare ? view.topAnchor : view.safeAreaLayoutGuide.topAnchor),
+            t,
             web.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             web.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             b

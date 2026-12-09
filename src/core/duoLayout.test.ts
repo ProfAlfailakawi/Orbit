@@ -161,3 +161,13 @@ test('Widget corner: the app marks the iPhone Duo before the first render', () =
   assert.match(markers, /iPhone\|iPod/, 'Duo detection must require an iPhone (or the iOS shell)');
   assert.match(markers, /shortScreen <= 720/, 'Duo detection must exclude every iPad (short side >= 744)');
 });
+
+test('under the Duo-closed rail bar (html[data-duo-rail="1"]) the page drops its own top reserve; without it nothing changes', () => {
+  const css = read('src/app.css');
+  const rule = css.match(/html\[data-device="duo"\]\[data-duo-rail="1"\]\s*\{([^}]*)\}/);
+  assert.ok(rule, 'rail rule present');
+  assert.match(rule![1], /--duo-widget-h:\s*0px/);
+  assert.match(rule![1], /--duo-extra:\s*0px/);
+  // It is the last word on those variables (same specificity as the shell rules above it).
+  assert.ok(css.lastIndexOf('data-duo-rail') > css.lastIndexOf('html[data-device="duo"][data-shell="app"] {'));
+});
