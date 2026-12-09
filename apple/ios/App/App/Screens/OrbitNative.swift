@@ -89,7 +89,10 @@ final class OrbitNative: ObservableObject {
     }
 
     /// Which destinations have a native screen, and whether the native layer is up for this one.
-    static let screens: Set<String> = ["orbit", "roster", "account"]
+    /// Web-first (owner, Dec 9 2026): every destination shows the page itself inside the native chrome (tab bar, Duo rail,
+    /// widgets, Siri, Live Activities). The page is the more beautiful screen and carries the «إعادة المدار» signature.
+    /// The native screens stay compiled as the fallback design; add an id back here to route it natively again.
+    static let screens: Set<String> = []
     func showsNative(for id: String?) -> Bool {
         guard showsNative, let id, Self.screens.contains(id) else { return false }
         return !webForced.contains(id)

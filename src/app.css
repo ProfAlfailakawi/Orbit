@@ -1064,3 +1064,37 @@ html[data-theme="dark"] .detail-bad .detail-info span, html[data-theme="dark"] .
 
 /* Session check in flight: a calm centred line instead of a flash of the sign-in form. */
 .boot-wait { display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); }
+
+/* «إعادة المدار» (the signature): a 24-hour track under the headline. Drag it back and the planets take the state they had then. */
+.rewind { width: 100%; margin-top: 10px; padding: 12px 14px 10px; border-radius: var(--r-md); background: rgba(255, 255, 255, .06); border: 1px solid rgba(157, 236, 228, .18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: background .3s ease, border-color .3s ease; }
+.rewind.is-back { background: rgba(134, 237, 201, .09); border-color: rgba(134, 237, 201, .42); }
+.rewind-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 32px; }
+.rewind-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: var(--fs-sm); color: var(--hero-ink); }
+.rewind-title .ico { color: var(--hero-accent); }
+.rewind-status { flex: 1 1 auto; font-size: var(--fs-sm); color: var(--hero-muted); text-align: start; font-variant-numeric: tabular-nums; }
+.rewind-now { min-height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hero-accent); background: transparent; color: var(--hero-accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.rewind-now:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rewind-track { position: relative; height: 44px; display: flex; align-items: center; }
+.rewind-track input { --p: 0%; width: 100%; height: 44px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: grab; touch-action: pan-y; }
+.rewind-track input:active { cursor: grabbing; }
+.rewind-track input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to left, var(--hero-accent) 0 var(--p), rgba(157, 236, 228, .22) var(--p) 100%); }
+.rewind-track input::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(157, 236, 228, .22); }
+.rewind-track input::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--hero-accent); }
+.rewind-track input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9f7e7 60%, #86edc9); box-shadow: 0 0 0 5px rgba(134, 237, 201, .22), 0 0 22px rgba(134, 237, 201, .7); transition: transform .15s ease; }
+.rewind-track input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c9f7e7 60%, #86edc9); box-shadow: 0 0 0 5px rgba(134, 237, 201, .22), 0 0 22px rgba(134, 237, 201, .7); }
+.rewind-track input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.rewind-track input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 999px; }
+.rewind-marks { position: absolute; inset: 0 13px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.rewind-mark { position: absolute; top: 50%; width: 0; height: 0; }
+.rewind-mark button { position: absolute; width: 24px; height: 24px; transform: translate(50%, -50%); inset-inline-start: 0; padding: 0; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
+[dir="ltr"] .rewind-mark button { transform: translate(-50%, -50%); }
+.rewind-mark button::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--hero-bad); box-shadow: 0 0 0 3px rgba(255, 122, 104, .25), 0 0 12px rgba(255, 122, 104, .8); }
+.rewind-mark-warn button::after { background: var(--hero-warn); box-shadow: 0 0 0 3px rgba(247, 178, 60, .25), 0 0 12px rgba(247, 178, 60, .7); }
+.rewind-mark button:focus-visible { outline: 3px solid var(--focus); border-radius: 50%; }
+.rewind-scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--hero-muted); font-variant-numeric: tabular-nums; }
+/* The past is drawn in memory's colours: the sky cools, the rings turn to dashes, the planets keep their place. */
+.orbit.is-rewound .orbit-arc { stroke-dasharray: 2 7; }
+.orbit.is-rewound .orbit-core i { color: var(--hero-accent); letter-spacing: 0; font-size: var(--fs-sm); }
+.orbit.is-rewound .sat-dot { transition: filter .35s ease, box-shadow .35s ease; filter: saturate(.75); }
+.orbit.is-rewound .ring, .orbit.is-rewound .sat-in { animation-direction: reverse; }
+@media (prefers-reduced-motion: reduce) { .rewind, .rewind-track input::-webkit-slider-thumb, .orbit.is-rewound .sat-dot { transition: none; } }

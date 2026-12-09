@@ -252,13 +252,23 @@ final class ShellModel: ObservableObject {
     /// One program, from Siri, Shortcuts or Spotlight: the roster opens its page.
     func openProgram(_ id: String) {
         OrbitNative.shared.programRequest = id
-        open("roster")
+        open("orbit")
+        askPage("{program:\(Self.quote(id))}")
     }
 
     /// «إضافة برنامج»: the roster opens its form. Nothing is added until the person fills it in and confirms.
     func openAddProgram() {
         OrbitNative.shared.addRequested = true
-        open("roster")
+        open("orbit")
+        askPage("{add:true}")
+    }
+
+    /// Web-first: the page itself opens a program or its add form (`orbit:open` in src/components/Dashboard.tsx).
+    private func askPage(_ detail: String) {
+        whenSignedIn { Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            self.run("window.dispatchEvent(new CustomEvent('orbit:open',{detail:\(detail)}))")
+        } }
     }
 
     /// The page's theme choice (account menu): «فاتح» is the default, «تلقائي» follows the
