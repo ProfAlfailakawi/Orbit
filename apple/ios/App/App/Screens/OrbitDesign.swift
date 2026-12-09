@@ -577,8 +577,8 @@ struct OrbitDiagram: View {
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { ctx in
                     let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
                     ZStack {
-                        ring(Array(rows[inner...]), radius: 0.435 * s, phase: 0, rate: 360.0 / 96.0, t: t, s: s)
-                        ring(Array(rows[..<inner]), radius: 0.275 * s, phase: 24, rate: -360.0 / 64.0, t: t, s: s)
+                        ring(Array(rows[inner...]), radius: 0.435 * s, phase: 0, rate: 360.0 / 96.0, t: t, s: s, first: 0)
+                        ring(Array(rows[..<inner]), radius: 0.275 * s, phase: 24, rate: -360.0 / 64.0, t: t, s: s, first: rows.count - inner)
                     }
                 }
             }
@@ -637,13 +637,13 @@ struct OrbitDiagram: View {
         .accessibilityLabel(total > 0 ? ot("تعمل \(working) من \(total)", "\(working) of \(total) working") : ot("لا برامج", "No programs"))
     }
 
-    private func ring(_ items: [ORow], radius: CGFloat, phase: Double, rate: Double, t: TimeInterval, s: CGFloat) -> some View {
+    private func ring(_ items: [ORow], radius: CGFloat, phase: Double, rate: Double, t: TimeInterval, s: CGFloat, first: Int) -> some View {
         let size = max(36, s * 0.115)
         return ZStack {
             ForEach(Array(items.enumerated()), id: \.element.id) { k, row in
                 let deg = -90 + (360.0 / Double(max(items.count, 1))) * Double(k) + phase + rate * t
                 let a = deg * .pi / 180
-                Satellite(row: row, size: size, selected: selectedId == row.id) {
+                Satellite(row: row, size: size, selected: selectedId == row.id, order: first + k) {
                     withAnimation(reduceMotion ? nil : KitMotion.spring) { selectedId = selectedId == row.id ? nil : row.id }
                     KitHaptics.select()
                 }
@@ -658,9 +658,12 @@ private struct Satellite: View {
     let row: ORow
     let size: CGFloat
     let selected: Bool
+    /// Its place in the arrival: the satellites come in one after another, as on the web (`arrive`, 110 ms apart).
+    var order: Int = 0
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bob = false
+    @State private var arrived = false
 
     var body: some View {
         Button(action: action) {
@@ -670,7 +673,8 @@ private struct Satellite: View {
                     .shadow(color: OColor.edge(row.tone).opacity(row.tone == .local ? 0 : (selected ? 0.8 : 0.45)), radius: selected ? 12 : 6)
                 OFlag(tone: row.tone, size: max(14, size * 0.4)).offset(x: 3, y: 3)
             }
-            .scaleEffect(selected ? 1.2 : 1)
+            .scaleEffect((selected ? 1.2 : 1) * (arrived || reduceMotion ? 1 : 0.25))
+            .opacity(arrived || reduceMotion ? 1 : 0)
             .offset(y: bob && !reduceMotion ? -2 : 2)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Circle())
@@ -679,8 +683,41 @@ private struct Satellite: View {
         .accessibilityLabel(oIso(row.name) + ": " + row.text)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .onAppear {
-            guard !reduceMotion else { return }
+            guard !reduceMotion else { arrived = true; return }
+            if !arrived {
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.8).delay(Double(order) * 0.11 + 0.3)) { arrived = true }
+            }
             withAnimation(.easeInOut(duration: 3 + Double(OAvatar.hash(row.id) % 20) / 10).repeatForever(autoreverses: true)) { bob = true }
         }
+    }
+}
+
+/// The web's `.btn-attn` (src/app.css): a coral glow that swells and settles every 2.8 s while something is broken.
+/// Off under Reduce Motion, like the page's `prefers-reduced-motion` rule.
+struct OAttention: ViewModifier {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var on = false
+    private static let coral = Color(kitHex: "#FF7A68")
+
+    func body(content: Content) -> some View {
+        let lit = active && on && !reduceMotion
+        return content
+            .shadow(color: Self.coral.opacity(lit ? 0.85 : 0), radius: lit ? 19 : 0, y: 5)
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Self.coral.opacity(lit ? 0.18 : 0), lineWidth: 6)
+                    .padding(-3)
+                    .allowsHitTesting(false)
+            )
+            .onAppear(perform: start)
+            .onChange(of: active) { _ in start() }
+            .onChange(of: reduceMotion) { _ in start() }
+    }
+
+    private func start() {
+        guard active, !reduceMotion else { withAnimation(nil) { on = false }; return }
+        on = false
+        withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { on = true }
     }
 }
