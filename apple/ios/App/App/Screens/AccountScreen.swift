@@ -140,21 +140,7 @@ struct AccountScreen: View {
                 }
                 .disabled(native.isBusy(.push))
                 .frame(minHeight: 44)
-                if p.devices > 0 {
-                    Button { Task { await sendTest() } } label: {
-                        HStack(spacing: 12) {
-                            OGlyph(symbol: "paperplane.fill", tint: KitTheme.accent)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(ot("إرسال تنبيه تجريبي", "Send a test alert")).foregroundStyle(KitTheme.textPrimary)
-                                Text(ot("الأجهزة المسجّلة: ", "Registered devices: ") + OPhrase.devices(p.devices, english: en)).font(.footnote).foregroundStyle(KitTheme.textSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            if native.isBusy(.pushTest) { ProgressView() }
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .disabled(native.isBusy(.pushTest))
-                }
+                if p.devices > 0 { testButton(p) }
             case "blocked":
                 VStack(alignment: .leading, spacing: 10) {
                     Label(ot("التنبيهات محجوبة. فعّلها من «الإعدادات ‹ الإشعارات ‹ Orbit».", "Alerts are blocked. Turn them on in Settings › Notifications › Orbit."), systemImage: "bell.slash.fill")
@@ -165,13 +151,33 @@ struct AccountScreen: View {
                     .buttonStyle(.bordered).tint(KitTheme.accent)
                 }
                 .padding(.vertical, 4)
+                if p.devices > 0 { testButton(p) }
             default:
                 Label(ot("التنبيهات غير متاحة على هذا الجهاز.", "Alerts are not available on this device."), systemImage: "bell.slash")
                     .font(.subheadline).foregroundStyle(KitTheme.textSecondary)
+                // Like the web's bell menu: other registered devices can still be sent a test alert from here.
+                if p.devices > 0 { testButton(p) }
             }
         } header: {
             Text(ot("التنبيهات", "Alerts"))
         }
+    }
+
+    /// «إرسال تنبيه تجريبي», offered whenever a device is registered (the web's bell menu shows it in every state).
+    private func testButton(_ p: OPush) -> some View {
+        Button { Task { await sendTest() } } label: {
+            HStack(spacing: 12) {
+                OGlyph(symbol: "paperplane.fill", tint: KitTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ot("إرسال تنبيه تجريبي", "Send a test alert")).foregroundStyle(KitTheme.textPrimary)
+                    Text(ot("الأجهزة المسجّلة: ", "Registered devices: ") + OPhrase.devices(p.devices, english: en)).font(.footnote).foregroundStyle(KitTheme.textSecondary)
+                }
+                Spacer(minLength: 0)
+                if native.isBusy(.pushTest) { ProgressView() }
+            }
+            .frame(minHeight: 44)
+        }
+        .disabled(native.isBusy(.pushTest))
     }
 
     private func sendTest() async {

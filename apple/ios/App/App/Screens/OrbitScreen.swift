@@ -114,7 +114,7 @@ struct OrbitScreen: View {
                 }
                 .accessibilityElement(children: .combine)
                 if !d.rows.isEmpty { tally(d) }
-                if let label = d.summary.buttonLabel { copyAllButton(label: label) }
+                if let label = d.summary.buttonLabel { copyAllButton(label: label, attention: d.summary.overall == .bad) }
                 if d.tokenMissing {
                     Text(ot("لم يُضبط توكن GitHub على الخادم، لذلك لا تُقرأ المستودعات الخاصة.", "The GitHub token is not set on the server, so private repositories are not read."))
                         .font(.footnote).foregroundStyle(OColor.hero(.warn)).fixedSize(horizontal: false, vertical: true)
@@ -142,7 +142,7 @@ struct OrbitScreen: View {
         }
     }
 
-    private func copyAllButton(label: String) -> some View {
+    private func copyAllButton(label: String, attention: Bool) -> some View {
         let done = copied == "all"
         let busy = native.isBusy("copy-all")
         return Button { copy("all") } label: {
@@ -150,6 +150,8 @@ struct OrbitScreen: View {
                 .font(.headline).frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent).tint(done ? OColor.edgeDeep(.ok) : KitTheme.brand).controlSize(.large)
+        // The web's `.btn-attn`: while something is broken the button breathes a coral glow (none under Reduce Motion).
+        .modifier(OAttention(active: attention && !done))
         .disabled(busy)
         .accessibilityHint(ot("ينسخ نصًّا جاهزًا للصقه في كلود", "Copies a ready text to paste into Claude"))
     }
