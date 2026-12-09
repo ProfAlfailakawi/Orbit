@@ -125,6 +125,7 @@ final class ShellModel: ObservableObject {
         }
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
+            if duoRail { run(Self.duoRailJS(true)) }
             #if DEBUG
             ShellDebug.readyHook(signedIn: signedIn)
             #endif
@@ -339,6 +340,17 @@ final class ShellModel: ObservableObject {
         run("window.__nativeShell && window.__nativeShell.place(\(Self.quote(placement.rawValue)))")
     }
 
+    /// Whether the Duo-closed rail's bar is over the current web tab (set by the web slot).
+    private(set) var duoRail = false
+    func setDuoRail(_ on: Bool) {
+        guard on != duoRail else { return }
+        duoRail = on
+        run(Self.duoRailJS(on))
+    }
+    static func duoRailJS(_ on: Bool) -> String {
+        on ? "document.documentElement.setAttribute('data-duo-rail','1')" : "document.documentElement.removeAttribute('data-duo-rail')"
+    }
+
     private func run(_ js: String) {
         bridge.webView?.evaluateJavaScript(js, completionHandler: nil)
     }
@@ -474,6 +486,23 @@ final class WebSlotController: UIViewController {
     /// iPhone tabs: the page ends above the glass tab bar, so no web control sits under it.
     var stopsAtBottomBar = false
     private var bottom: NSLayoutConstraint?
+    private var top: NSLayoutConstraint?
+
+    /// iPhone Duo closed, a web tab with the rail's bar showing: the page starts below the bar, never under it (the bar
+    /// takes taps across its frame), and <html data-duo-rail="1"> tells the page to drop its own top reserve. Bar hidden:
+    /// nothing changes (constant 0, no attribute).
+    private func pinUnderRail() {
+        let web = ShellModel.shared.bridge
+        guard web.parent === self, let top else { return }
+        var barFrame: CGRect?
+        if placement == .tabs, let nav = navigationController, !nav.isNavigationBarHidden,
+           !nav.navigationBar.isHidden, nav.navigationBar.window != nil {
+            barFrame = nav.navigationBar.convert(nav.navigationBar.bounds, to: view)
+        }
+        let under = KitTabsSide.inset(underBar: barFrame, safeTop: view.safeAreaInsets.top)
+        if top.constant != under { top.constant = under }
+        ShellModel.shared.setDuoRail(barFrame.map { $0.height > 0 } ?? false)
+    }
     private var bottomIsOverBar = false
 
     override func viewDidLoad() {
@@ -498,6 +527,7 @@ final class WebSlotController: UIViewController {
         if view.window != nil, web.viewIfLoaded?.window == nil { adopt() }
         pinBottom()
         noteTabsSide()
+        pinUnderRail()
         // A fold or a sidebar can change the page's width without a window transition reaching
         // this slot (half-open iPhone Duo kept a squeezed home page). Any real size change of
         // the web view tells the page to lay out again.
@@ -517,8 +547,7 @@ final class WebSlotController: UIViewController {
     private func noteTabsSide() {
         guard stopsAtBottomBar, view.window != nil, let bar = tabBarController?.tabBar else { return }
         let frame = bar.convert(bar.bounds, to: view)
-        let bottom = !bar.isHidden && bar.window != nil && frame.width > frame.height && frame.minY > view.bounds.midY
-        let side = !bottom
+        let side = KitTabsSide.onSide(visible: !bar.isHidden, inWindow: bar.window != nil, frame: frame)
         if ShellModel.shared.tabsOnSide != side { DispatchQueue.main.async { ShellModel.shared.tabsOnSide = side } }
     }
 
@@ -560,10 +589,12 @@ final class WebSlotController: UIViewController {
         let b = web.view.bottomAnchor.constraint(equalTo: bottomAnchor)
         bottom = b
         bottomIsOverBar = stopsAtBottomBar
+        let t = web.view.topAnchor.constraint(equalTo: placement == .bare ? view.topAnchor : view.safeAreaLayoutGuide.topAnchor)
+        top = t
         NSLayoutConstraint.activate([
             // Inside the shell the page starts under the status bar, never behind it: the web
             // header has no safe-area padding of its own. Signed out, the page is shown as before.
-            web.view.topAnchor.constraint(equalTo: placement == .bare ? view.topAnchor : view.safeAreaLayoutGuide.topAnchor),
+            t,
             web.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             web.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             b
@@ -710,18 +741,24 @@ private func selectionHaptic() {
 /// nothing native sits over the page and there is no second header. The same rule as الجدول (schedule-kw).
 struct WebTabRail<Buttons: View>: ViewModifier {
     let active: Bool
+    /// Whether at least one button is drawn right now: an empty capsule would leave a blank band over the page.
+    let drawn: (ShellModel) -> Bool
     let buttons: () -> Buttons
     @ObservedObject private var shell = ShellModel.shared
-    init(active: Bool = true, @ViewBuilder buttons: @escaping () -> Buttons) { self.active = active; self.buttons = buttons }
+    init(active: Bool = true, drawn: @escaping (ShellModel) -> Bool = { _ in true }, @ViewBuilder buttons: @escaping () -> Buttons) {
+        self.active = active; self.drawn = drawn; self.buttons = buttons
+    }
+
+    private var shows: Bool { shell.tabsOnSide && drawn(shell) }
 
     func body(content: Content) -> some View {
         if active {
             NavigationStack {
                 content
                     .toolbar {
-                        if shell.tabsOnSide { ToolbarItemGroup(placement: .primaryAction) { buttons() } }
+                        if shows { ToolbarItemGroup(placement: .primaryAction) { buttons() } }
                     }
-                    .toolbar(shell.tabsOnSide ? .visible : .hidden, for: .navigationBar)
+                    .toolbar(shows ? .visible : .hidden, for: .navigationBar)
                     .toolbarBackground(.hidden, for: .navigationBar)
             }
         } else {
@@ -1144,12 +1181,19 @@ struct ShellRailButtons: View {
     var bell = true
     @ObservedObject private var shell = ShellModel.shared
 
-    private var alerts: ShellNavItem? {
+    private var alerts: ShellNavItem? { Self.alerts(in: shell) }
+
+    static func alerts(in shell: ShellModel) -> ShellNavItem? {
         let keys = ["notification", "alert", "inbox", "bell", "إشعار", "تنبيه"]
         return shell.destinations.first { item in
             !shell.tabs.contains(where: { $0.id == item.id })
                 && keys.contains { item.id.lowercased().contains($0) || item.label.contains($0) }
         }
+    }
+
+    /// Whether this group draws anything at all for the page as it is now.
+    static func draws(in shell: ShellModel, bell: Bool = true) -> Bool {
+        shell.canSearch || (bell && alerts(in: shell) != nil)
     }
 
     var body: some View {

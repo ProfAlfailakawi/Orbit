@@ -74,3 +74,22 @@ enum KitHaptics {
         #endif
     }
 }
+
+// MARK: - Where the tab bar is (the iPhone Duo rail's gate)
+
+/// iPhone Duo closed: the system sets the tab bar down the side, and the web tabs show the rail's top capsule there.
+/// Only positive evidence counts: a visible bar, already in a window, with a real frame taller than it is wide.
+/// A hidden bar, a bar not yet in a window, or a zero frame on the first layout pass is never "side", so a normal
+/// iPhone never shows the bar, not even for a moment.
+enum KitTabsSide {
+    static func onSide(visible: Bool, inWindow: Bool, frame: CGRect) -> Bool {
+        visible && inWindow && frame.width > 0 && frame.height > frame.width
+    }
+
+    /// How far the web view must start below its safe-area top so it never sits under the Duo-closed rail's bar
+    /// (a transparent navigation bar still takes every tap across its frame). nil or an empty frame = no bar: 0.
+    static func inset(underBar bar: CGRect?, safeTop: CGFloat) -> CGFloat {
+        guard let bar, bar.height > 0, bar.width > 0 else { return 0 }
+        return max(0, bar.maxY - safeTop)
+    }
+}
