@@ -116,6 +116,32 @@ enum OrbitShared {
         return f
     }
 
+    // MARK: «أخفِ البطاقة» (the Live Activity's own button): this incident stays off the Lock Screen until it is over
+
+    private static let liveHiddenAccount = "live-hidden"
+    private static func liveHiddenQuery() -> [String: Any] {
+        var q = query()
+        q[kSecAttrAccount as String] = liveHiddenAccount
+        return q
+    }
+
+    static func readLiveHidden() -> Bool {
+        var q = liveHiddenQuery()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess
+    }
+
+    static func writeLiveHidden(_ hidden: Bool) {
+        guard hidden != readLiveHidden() else { return }
+        if !hidden { SecItemDelete(liveHiddenQuery() as CFDictionary); return }
+        var add = liveHiddenQuery()
+        add[kSecValueData as String] = Data("1".utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
     static func writeFocus(_ f: OrbitFocus) {
         guard let data = try? JSONEncoder().encode(f) else { return }
         let update: [String: Any] = [kSecValueData as String: data]
@@ -182,7 +208,8 @@ enum OrbitPalette {
 // MARK: - Live Activity: «برنامج متوقف» (an open incident)
 //
 // Started by the app, from the reading it already holds, only while at least one program is down. Counts only: no program
-// name, no link, no account. Updated and ended by the app (no push token, no server). Shared by the app and the widget extension.
+// name, no link, no account. Updated and ended by the app, and also by the server's watch runs through the activity's own push
+// token (APNs `liveactivity`), so the card stays true while the app sleeps. Shared by the app and the widget extension.
 
 struct OrbitIncidentState: Codable, Hashable {
     /// Programs down now, programs that are slow to appear, programs working, programs that can be verified.
@@ -222,5 +249,60 @@ struct OrbitIncidentAttributes: ActivityAttributes {
     typealias ContentState = OrbitIncidentState
     /// Fixed for the life of the activity; the one open incident of this device.
     var kind: String = "incident"
+}
+#endif
+
+#if canImport(ActivityKit) && os(iOS)
+import AppIntents
+
+/// «أخفِ»: the card's own button. Ends the card now and keeps this incident off the Lock Screen until nothing is down any more
+/// (the next incident brings a card again). Runs without opening the app (iOS runs a LiveActivityIntent in the app's process),
+/// and tells the server to forget the card's push token so nothing more is sent to it.
+@available(iOS 17.0, *)
+struct OrbitHideIncidentIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "أخفِ بطاقة الحادث · Hide the incident card"
+    static let description = IntentDescription("يخفي بطاقة «برنامج متوقف» حتى ينتهي الحادث. · Hides the card until the incident is over.")
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        OrbitShared.writeLiveHidden(true)
+        let handled = await MainActor.run { () -> Bool in
+            guard let hide = OrbitIntentRouter.hideLive else { return false }
+            hide()
+            return true
+        }
+        if !handled {
+            for a in Activity<OrbitIncidentAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+        return .result()
+    }
+}
+#endif
+
+#if os(iOS)
+import AppIntents
+
+/// Where an intent that runs in the app (Control Center, the Live Activity) hands over a destination. The app sets this at
+/// launch; the widget extension never does (its copy of the intent is only a description for the system).
+enum OrbitIntentRouter {
+    @MainActor static var open: ((String) -> Void)?
+    /// «أخفِ» on the card: end it and have the server forget its token (set by the app).
+    @MainActor static var hideLive: (() -> Void)?
+}
+
+/// Control Center / Lock Screen / Action button: «المدار», the main live screen. Opens the app on it; changes nothing.
+@available(iOS 18.0, *)
+struct OpenOrbitLiveIntent: AppIntent {
+    static let title: LocalizedStringResource = "افتح المدار · Open the overview"
+    static let description = IntentDescription("يفتح شاشة المدار الحيّة في أوربت. · Opens Orbit's live overview.")
+    @available(iOS, introduced: 18.0, deprecated: 26.0, message: "supportedModes")
+    static let openAppWhenRun = true
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run { OrbitIntentRouter.open?("orbit") }
+        return .result()
+    }
 }
 #endif

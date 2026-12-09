@@ -47,6 +47,9 @@ test('only the closed list of reads reaches the network', () => {
   assert.equal(isNativeApiRequest('GET', '/api/weekly-report'), true);
   assert.equal(isNativeApiRequest('POST', '/api/explain'), true);
   assert.equal(isNativeApiRequest('post', '/api/explain'), true);
+  assert.equal(isNativeApiRequest('POST', '/api/push/live-activity'), true);
+  assert.equal(isNativeApiRequest('POST', '/api/push/live-activity-end'), true);
+  assert.equal(isNativeApiRequest('GET', '/api/push/live-activity'), false);
   // everything else: refused before it leaves the page
   assert.equal(isNativeApiRequest('GET', '/api/state'), false);
   assert.equal(isNativeApiRequest('POST', '/api/auth/logout'), false);
