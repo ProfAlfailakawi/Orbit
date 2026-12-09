@@ -24,6 +24,7 @@ import { devicesPhrase } from './lib/devicesPhrase';
 import { displayName } from './core/displayName';
 import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
 import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
+import { withHaptics } from './lib/nativeHaptics';
 
 const ORBIT_BUILD_ID = import.meta.env.VITE_ORBIT_BUILD_ID || 'development';
 
@@ -491,12 +492,12 @@ export default function App() {
         case 'refresh': if (isSyncing) return { ok: false, code: 'busy' }; await handleSync(); return { ok: true };
         case 'add': {
           const a = (arg ?? {}) as { name?: unknown; link?: unknown };
-          try { return { ok: true, message: await handleAdd(String(a.name ?? ''), String(a.link ?? '')) }; }
+          try { return { ok: true, message: await withHaptics(() => handleAdd(String(a.name ?? ''), String(a.link ?? ''))) }; }
           catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذر إضافة البرنامج.' }; }
         }
         case 'remove': {
           if (!isNativeProgramId(arg) || !mine.some(m => m.id === arg)) return { ok: false, code: 'not-allowed' };
-          try { await handleRemove(arg); return { ok: true }; }
+          try { await withHaptics(() => handleRemove(arg)); return { ok: true }; }
           catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذرت الإزالة الآن، حاول بعد قليل.' }; }
         }
         case 'copy': {
@@ -623,8 +624,8 @@ export default function App() {
         summary={summary}
         platforms={platforms}
         tokenMissing={githubTokenConfigured === false}
-        onAdd={handleAdd}
-        onRemove={handleRemove}
+        onAdd={(nameAr, link) => withHaptics(() => handleAdd(nameAr, link))}
+        onRemove={(id) => withHaptics(() => handleRemove(id))}
         onExplain={handleExplain}
         notices={(
           <>
