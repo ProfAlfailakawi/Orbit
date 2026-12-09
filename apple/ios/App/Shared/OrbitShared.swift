@@ -256,7 +256,8 @@ struct OrbitIncidentAttributes: ActivityAttributes {
 import AppIntents
 
 /// «أخفِ»: the card's own button. Ends the card now and keeps this incident off the Lock Screen until nothing is down any more
-/// (the next incident brings a card again). Runs without opening the app; touches nothing on the server.
+/// (the next incident brings a card again). Runs without opening the app (iOS runs a LiveActivityIntent in the app's process),
+/// and tells the server to forget the card's push token so nothing more is sent to it.
 @available(iOS 17.0, *)
 struct OrbitHideIncidentIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "أخفِ بطاقة الحادث · Hide the incident card"
@@ -265,7 +266,14 @@ struct OrbitHideIncidentIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         OrbitShared.writeLiveHidden(true)
-        for a in Activity<OrbitIncidentAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        let handled = await MainActor.run { () -> Bool in
+            guard let hide = OrbitIntentRouter.hideLive else { return false }
+            hide()
+            return true
+        }
+        if !handled {
+            for a in Activity<OrbitIncidentAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        }
         return .result()
     }
 }
@@ -278,6 +286,8 @@ import AppIntents
 /// launch; the widget extension never does (its copy of the intent is only a description for the system).
 enum OrbitIntentRouter {
     @MainActor static var open: ((String) -> Void)?
+    /// «أخفِ» on the card: end it and have the server forget its token (set by the app).
+    @MainActor static var hideLive: (() -> Void)?
 }
 
 /// Control Center / Lock Screen / Action button: «المدار», the main live screen. Opens the app on it; changes nothing.

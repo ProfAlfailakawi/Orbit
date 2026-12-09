@@ -426,7 +426,8 @@ enum OrbitLiveActivity {
     /// Ends a card and tells the server to stop sending to it.
     @available(iOS 16.2, *)
     private static func finish(_ a: Activity<OrbitIncidentAttributes>, _ content: ActivityContent<OrbitIncidentState>?, _ policy: ActivityUIDismissalPolicy) {
-        if let token = tokens.removeValue(forKey: a.id) { Task { await OrbitNative.shared.forgetLiveActivity(token: token) } }
+        // After a launch in the background (the «أخفِ» button) the token was never watched here: the activity still knows it.
+        if let token = tokens.removeValue(forKey: a.id) ?? a.pushToken.map(OrbitLive.hex) { Task { await OrbitNative.shared.forgetLiveActivity(token: token) } }
         Task { await a.end(content, dismissalPolicy: policy) }
     }
 

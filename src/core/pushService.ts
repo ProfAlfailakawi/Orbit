@@ -182,13 +182,16 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     const now = clock();
     const counts = incidentCounts(rows);
     const event = liveActivityEvent(counts);
-    const keep: LiveActivityToken[] = [];
-    let updated = 0, ended = 0, changed = false;
+    // Outcomes per token; applied at the end to the CURRENT list, so a token registered or forgotten while the sends
+    // were awaited is neither lost nor brought back.
+    const drop = new Set<string>();
+    const patch = new Map<string, Partial<LiveActivityToken>>();
+    let updated = 0, ended = 0;
     for (const device of list) {
-      if (now - device.addedAt >= LIVE_TOKEN_MAX_AGE_MS) { changed = true; continue; }
+      if (now - device.addedAt >= LIVE_TOKEN_MAX_AGE_MS) { drop.add(device.token); continue; }
       const contentState = incidentContentState(counts, device.since, device.english, event === 'end');
       const signature = `${event}:${counts.bad}/${counts.warn}/${counts.working}/${counts.total}`;
-      if (event === 'update' && device.last === signature) { keep.push(device); continue; }
+      if (event === 'update' && device.last === signature) continue;
       const payload = liveActivityPayload(event, contentState, Math.floor(now / 1000));
       const env = device.env || defaultApnsEnv();
       let result = await liveSender(device.token, payload, env).catch(() => ({ sent: false } as const));
@@ -197,21 +200,20 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
         usedEnv = env === 'sandbox' ? 'production' : 'sandbox';
         result = await liveSender(device.token, payload, usedEnv).catch(() => ({ sent: false } as const));
       }
-      changed = true;
       if (result.sent) {
-        if (event === 'end') { ended += 1; continue; }
+        if (event === 'end') { ended += 1; drop.add(device.token); continue; }
         updated += 1;
-        keep.push({ ...device, env: usedEnv, last: signature });
-      } else if ('dead' in result && result.dead) {
-        continue;
-      } else if ('wrongEnv' in result && result.wrongEnv) {
-        continue; // neither environment knows this token
-      } else {
-        keep.push(device); // a timeout or 5xx: try again on the next run
-      }
+        patch.set(device.token, { env: usedEnv, last: signature });
+      } else if (('dead' in result && result.dead) || ('wrongEnv' in result && result.wrongEnv)) {
+        drop.add(device.token); // dead, or neither environment knows this token
+      } // else a timeout or 5xx: try again on the next run
     }
-    state.liveActivities = keep;
-    if (changed) await save();
+    if (drop.size || patch.size) {
+      state.liveActivities = (state.liveActivities || [])
+        .filter(t => !drop.has(t.token))
+        .map(t => (patch.has(t.token) ? { ...t, ...patch.get(t.token) } : t));
+      await save();
+    }
     return { updated, ended };
   }
 

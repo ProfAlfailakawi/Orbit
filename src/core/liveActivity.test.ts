@@ -97,3 +97,24 @@ test('a sandbox token is learnt, dead and expired tokens are dropped, and forget
   await push.forgetLiveActivity(sandbox);
   assert.equal(push.liveActivityCount(), 0);
 });
+
+test('a token registered or forgotten while sends are awaited is kept as the app left it', async () => {
+  const now = { t: Date.UTC(2026, 11, 9, 9) };
+  const a = 'aa'.repeat(40), b = 'bb'.repeat(40), late = 'cc'.repeat(40);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-live-'));
+  let push: ReturnType<typeof createPushService>;
+  push = createPushService({
+    firestore: null, snapshotPath: path.join(dir, 'push.json'), now: () => now.t,
+    apns: async () => ({ sent: false }), webPush: async () => undefined,
+    liveActivity: async (token) => {
+      // During the first send the app registers a new card and forgets b.
+      if (token === a) { await push.registerLiveActivity(late, now.t, false); await push.forgetLiveActivity(b); }
+      return classifyApnsAnswer(200, '');
+    },
+  });
+  await push.load();
+  await push.registerLiveActivity(b, now.t, false);
+  await push.registerLiveActivity(a, now.t, false);
+  await push.pushLiveActivities(rows('bad'));
+  assert.equal(push.liveActivityCount(), 2, 'late is kept, b stays forgotten');
+});
