@@ -677,6 +677,7 @@ struct TabsShell: View {
             return
         }
         selection = new
+        AppQuickAccessHint.markUsed()
         selectionHaptic()
         if new == ShellScript.moreID { morePath = [] } else { model.openDestination(new) }
     }
@@ -1006,18 +1007,40 @@ enum ShellDebug {
 }
 #endif
 
+// MARK: - First-use hint (TipKit)
+
+/// Shown once, ever: `MaxDisplayCount(1)`. Closing it, or using the bar it speaks about, invalidates it for good.
 @available(iOS 17.0, *)
 private struct AppQuickAccessTip: Tip {
-    var title: Text { Text("أقسام إضافية") }
-    var message: Text? { Text("تابع المشاريع والفحوص والتنبيهات من أقسام التطبيق.") }
+    var title: Text { Text(KitConfig.say("أقسام إضافية", "More sections")) }
+    var message: Text? { Text(KitConfig.say("تابع المشاريع والفحوص والتنبيهات من أقسام التطبيق.", "Follow projects, checks and alerts from the app's sections.")) }
     var image: Image? { Image(systemName: "ellipsis.circle") }
+    var options: [TipOption] { [Tips.MaxDisplayCount(1)] }
 }
 
+@MainActor
+enum AppQuickAccessHint {
+    /// The person moved between sections on their own: the hint has nothing left to say.
+    static func markUsed() {
+        if #available(iOS 17.0, *) { AppQuickAccessTip().invalidate(reason: .actionPerformed) }
+    }
+    /// Clear of the tab bar in both of its shapes (the classic 49 pt bar and the floating one), measured from the safe area's bottom.
+    static let clearance: CGFloat = 62
+}
+
+/// An inline card that floats above the tab bar, never on it and never as a presentation: a popover would sit over the bar,
+/// take the first tap and hold the presentation slot a `.sheet` needs. The bar itself is not touched.
 private struct AppQuickAccessTipModifier: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.popoverTip(AppQuickAccessTip(), arrowEdge: .bottom)
+            content.overlay(alignment: .bottom) {
+                TipView(AppQuickAccessTip())
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, AppQuickAccessHint.clearance)
+                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+            }
         } else {
             content
         }

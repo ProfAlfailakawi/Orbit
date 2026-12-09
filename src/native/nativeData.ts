@@ -125,14 +125,22 @@ export function buildNativeData(input: NativeDataInput): NativeData {
 /** لا حساب مفتوح (دخول، انتهاء جلسة): لا يبقى شيء من صاحبه عند الغلاف. */
 export const SIGNED_OUT_GATE = { v: 1, gate: 'out' } as const;
 
-export function publishNativeData(data: NativeData | typeof SIGNED_OUT_GATE | null) {
+export type NativeGate = typeof SIGNED_OUT_GATE & { checked?: boolean };
+
+export function publishNativeData(data: NativeData | NativeGate | null) {
   if (typeof window === 'undefined') return;
   (window as unknown as { __nativeData: unknown }).__nativeData = data;
   try { window.dispatchEvent(new Event('native-data')); } catch { /* */ }
 }
 
 /** مغادرة الصفحة أو الخروج: لا يبقى شيء منها عند الغلاف. */
-export function clearNativeData() { publishNativeData(SIGNED_OUT_GATE); }
+/**
+ * `checked: false` = الصفحة لم تسأل الخادم بعد عن الجلسة (`/api/auth/session`)، فلا يُعرض «سجّل الدخول» لمن هو داخل فعلًا.
+ * من لا يعرف الحقل (iOS) يقرأ البوابة كما كانت.
+ */
+export function buildNativeGate(checked = true): NativeGate { return { ...SIGNED_OUT_GATE, checked }; }
+
+export function clearNativeData(checked = true) { publishNativeData(buildNativeGate(checked)); }
 
 // ───────────── القراءات الخالصة: قائمة مغلقة ─────────────
 

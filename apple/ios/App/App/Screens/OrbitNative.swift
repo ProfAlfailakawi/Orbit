@@ -8,55 +8,11 @@ import WidgetKit
 import ActivityKit
 #endif
 
-// MARK: - أوربت's identity for the shared kit
-
-enum OrbitConfig {
-    /// The address the web view loads (capacitor.config.json `server.url`).
-    static let baseURL: URL = {
-        if let url = Bundle.main.url(forResource: "capacitor.config", withExtension: "json"),
-           let data = try? Data(contentsOf: url),
-           let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let s = (o["server"] as? [String: Any])?["url"] as? String, let u = URL(string: s) { return u }
-        return URL(string: "https://orbitq8.web.app")!
-    }()
-
-    /// Call once at launch, before anything reads `KitConfig.current` or `KitTheme`.
-    /// The colours are the page's own tokens (src/app.css: --btn #3f46e0 / #93a4ff, --bg, --card, --ink, --muted, --line and the
-    /// bad/warn/ok inks), not new ones. The logo, icons and splash are not touched by any of this.
-    static func install() {
-        KitConfig.english = false
-        KitConfig.current = KitConfig(
-            appName: "أوربت", baseURL: baseURL,
-            accentLight: "#3F46E0", accentDark: "#93A4FF",
-            backgroundLight: "#F3F4FB", backgroundDark: "#080D1C", cacheNamespace: "orbit")
-        KitTheme.palette = KitPalette(
-            surface: ("#FFFFFF", "#131A33"), surfaceRaised: ("#EEF0FA", "#1A2342"),
-            separator: ("#DFE3F1", "#2A3358"),
-            textPrimary: ("#10162F", "#EEF1FF"), textSecondary: ("#475069", "#B4BDD8"),
-            success: ("#046A41", "#8CE6B6"), warning: ("#7A4300", "#FFD88F"),
-            danger: ("#A3200F", "#FFB5A8"), info: ("#2F5F8A", "#8FBCE0"))
-    }
-}
-
 // MARK: - What a person is asked to confirm, and what the app tells them afterwards
 
 enum OPending: Equatable, Identifiable {
     case logout
     var id: String { "logout" }
-}
-
-struct OToast: Equatable, Identifiable {
-    enum Tone { case problem, done }
-    let id = UUID()
-    var message: String
-    var tone: Tone
-}
-
-/// «اشرح»: one program's explanation, as the server read it.
-enum OExplainState: Equatable {
-    case loading
-    case failed(String)
-    case done(OExplanation)
 }
 
 // MARK: - The page, as the native screens see it
@@ -84,7 +40,8 @@ final class OrbitNative: ObservableObject {
     /// Actions in flight (a second tap on a writing control does nothing).
     @Published private(set) var busy: Set<String> = []
     @Published private(set) var explanations: [String: OExplainState] = [:]
-    @Published private(set) var logos: [String: UIImage] = [:]
+    /// Mirrored into `OLogoBook` (OrbitDesign.swift), which is what the shared avatar draws from.
+    @Published private(set) var logos: [String: UIImage] = [:] { didSet { OLogoBook.shared.images = logos } }
     @Published private(set) var now = Date()
     /// Another screen asked the roster to open its «إضافة برنامج» form (it clears this once it has).
     @Published var addRequested = false
