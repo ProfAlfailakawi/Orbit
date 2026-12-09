@@ -3,10 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- شريط Safari الرسمي: «حمّل» إن لم يكن التطبيق مثبّتاً، و«افتح» إن كان مثبّتاً. لا يظهر داخل التطبيق نفسه. -->
-    <meta name="apple-itunes-app" content="app-id=6834584314" />
+    <!-- أداة خاصة بالمالك: لا فهرسة ولا شريط متجر. -->
+    <meta name="robots" content="noindex, nofollow" />
     <title>أوربت</title>
     <meta name="description" content="أوربت: مراقبة برامجك في صفحة واحدة، وأي مشكلة تنسخها لكلود بضغطة." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ar_KW" />
+    <meta property="og:site_name" content="أوربت" />
+    <meta property="og:title" content="أوربت" />
+    <meta property="og:description" content="أوربت: مراقبة برامجك في صفحة واحدة، وأي مشكلة تنسخها لكلود بضغطة." />
+    <meta property="og:image" content="https://orbitq8.web.app/pwa-512x512.png" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131a33" media="(prefers-color-scheme: dark)" />
@@ -36,7 +42,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script src="/store-app-bar.js" data-package="kw.edu.orbit.app" data-name="أوربت" defer></script>
     <script src="/orbit-sensor.js" async></script>
     <script type="module" src="/src/main.tsx"></script>
     <script>

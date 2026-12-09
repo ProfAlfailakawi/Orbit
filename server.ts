@@ -370,6 +370,8 @@ async function startServer() {
     frameguard: false,
     strictTransportSecurity: process.env.NODE_ENV === 'production' ? undefined : false,
   }));
+  // Private tool: nothing it serves (pages or API) should be indexed.
+  app.use((_req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); });
   app.use(express.json({ limit: '256kb' }));
   const configuredProxyHops = Number(process.env.ORBIT_TRUST_PROXY_HOPS || 1);
   if (Number.isSafeInteger(configuredProxyHops) && configuredProxyHops > 0) {
