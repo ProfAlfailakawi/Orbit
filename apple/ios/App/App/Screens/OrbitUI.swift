@@ -109,13 +109,10 @@ struct OMenu: ToolbarContent {
                 Button { OrbitNative.shared.forceWeb(destination) } label: { Label(en ? "Open this screen on the web" : "افتح هذه الشاشة في الويب", systemImage: "safari") }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(en ? "More options" : "المزيد من الخيارات")
-        }
-#if canImport(UIKit) // Duo rail: the shell that defines these buttons is iPhone/iPad only
-        ShellRailSpacer()
-        ToolbarItemGroup(placement: .primaryAction) {
+#if canImport(UIKit) // Duo rail, as in الجدول: «⋯» then search and alerts in one capsule (the shell is iPhone/iPad only)
             ShellRailButtons()
-        }
 #endif
+        }
     }
 }
 
