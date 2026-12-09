@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unified Apple release driver for this repository's iOS/iPadOS/Mac (Apple silicon) app.
+# Unified Apple release driver for this repository's iOS/iPadOS app.
 # Usage: apple/apple-release.sh preflight|build-sim|archive|upload
 #   APPLE_TEAM_ID       (default from app.config.json / project)
 #   ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH   optional App Store Connect API key for upload;

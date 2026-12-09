@@ -11,7 +11,7 @@ HOW TO REVIEW (no account needed):
 
 No account and no registration: operator access is by a private passkey; there is no self-service account creation, so there is no account-deletion flow to review. The demo stores nothing and is erased automatically after 30 minutes.
 
-Native features: offline detection with banner and automatic recovery, pull-to-refresh, swipe-back navigation, resume at the last page, iPad multitasking and Apple-silicon Mac support.
+Native features: offline detection with banner and automatic recovery, pull-to-refresh, swipe-back navigation, resume at the last page and iPad multitasking.
 Payments: none. Third-party analytics/ads: none. Privacy policy: https://orbitq8.web.app/privacy-policy.html
 
 - حساب التجربة: رمز الدخول أعلاه يفتح العرض التجريبي المعزول (بيانات وهمية فقط).
