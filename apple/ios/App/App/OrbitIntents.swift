@@ -81,7 +81,10 @@ enum OrbitScreenOption: String, AppEnum {
 struct OpenOrbitScreenIntent: AppIntent {
     static let title: LocalizedStringResource = "افتح شاشة في أوربت · Open an Orbit screen"
     static let description = IntentDescription("يفتح المدار أو البرامج أو الحساب. · Opens the overview, the programs or the account.")
+    @available(iOS, introduced: 16.0, deprecated: 26.0, message: "supportedModes")
     static let openAppWhenRun = true
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     @Parameter(title: "الشاشة · Screen", default: .orbit) var screen: OrbitScreenOption
 
@@ -101,7 +104,10 @@ struct OpenOrbitScreenIntent: AppIntent {
 struct OpenProgramIntent: AppIntent {
     static let title: LocalizedStringResource = "افتح برنامجاً · Open a program"
     static let description = IntentDescription("يفتح صفحة برنامج واحد: حالته وآخر فحص و«اشرح». · Opens one program's page.")
+    @available(iOS, introduced: 16.0, deprecated: 26.0, message: "supportedModes")
     static let openAppWhenRun = true
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     @Parameter(title: "البرنامج · Program") var program: OrbitProgramEntity
 
@@ -121,7 +127,10 @@ struct OpenProgramIntent: AppIntent {
 struct CheckNowIntent: AppIntent {
     static let title: LocalizedStringResource = "افحص الآن · Check now"
     static let description = IntentDescription("يفتح أوربت ويفحص كل البرامج من جديد. لا يغيّر شيئاً. · Opens Orbit and checks every program again. Changes nothing.")
+    @available(iOS, introduced: 16.0, deprecated: 26.0, message: "supportedModes")
     static let openAppWhenRun = true
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     func perform() async throws -> some IntentResult {
         await MainActor.run { ShellModel.shared.checkNow() }
@@ -133,7 +142,10 @@ struct CheckNowIntent: AppIntent {
 struct AddProgramIntent: AppIntent {
     static let title: LocalizedStringResource = "أضف برنامجاً · Add a program"
     static let description = IntentDescription("يفتح نموذج «إضافة برنامج». لا يُضاف شيء قبل أن تؤكد. · Opens the add form; nothing is added until you confirm.")
+    @available(iOS, introduced: 16.0, deprecated: 26.0, message: "supportedModes")
     static let openAppWhenRun = true
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     func perform() async throws -> some IntentResult {
         await MainActor.run { ShellModel.shared.openAddProgram() }
@@ -147,7 +159,10 @@ struct AddProgramIntent: AppIntent {
 struct OrbitStatusIntent: AppIntent {
     static let title: LocalizedStringResource = "حالة البرامج · Programs status"
     static let description = IntentDescription("بطاقة صامتة بآخر قراءة: كم برنامجاً يعمل وكم يحتاج نظرة. · A silent card of the last reading.")
+    @available(iOS, introduced: 16.0, deprecated: 26.0, message: "supportedModes")
     static let openAppWhenRun = false
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
 
     func perform() async throws -> some IntentResult & ShowsSnippetView {
         let focus = OrbitShared.readFocus()

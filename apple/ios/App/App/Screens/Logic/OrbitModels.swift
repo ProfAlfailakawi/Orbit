@@ -216,7 +216,7 @@ enum ORequest {
         if bare.contains("..") || bare.contains("//") || bare.contains("\\") { return false }
         switch method.uppercased() {
         case "GET": return bare == "/api/logos" || bare == "/api/weekly-report"
-        case "POST": return bare == "/api/explain"
+        case "POST": return bare == "/api/explain" || bare == "/api/push/live-activity" || bare == "/api/push/live-activity-end"
         default: return false
         }
     }

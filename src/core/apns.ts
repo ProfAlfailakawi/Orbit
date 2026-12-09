@@ -74,11 +74,34 @@ export async function sendApnsWithFallback(sender: ApnsSender, deviceToken: stri
 export const APNS_CATEGORY = 'ORBIT_ALERT';
 
 export function sendApns(deviceToken: string, title: string, body: string, data: Record<string, string> = {}, env: ApnsEnv = defaultApnsEnv()): Promise<ApnsResult> {
+  const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
+  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': data.kind || 'orbit', category: APNS_CATEGORY }, ...data });
+  return postApns(deviceToken, {
+    'apns-topic': topic,
+    'apns-push-type': 'alert',
+    'apns-priority': '10',
+    'apns-expiration': String(Math.floor(Date.now() / 1000) + 6 * 3600),
+  }, payload, env);
+}
+
+/** A Live Activity update or end, sent to the activity's own push token (not the device token). Silent: no alert, no sound. */
+export type LiveActivitySender = (activityToken: string, payload: string, env: ApnsEnv) => Promise<ApnsResult>;
+
+export const sendApnsLiveActivity: LiveActivitySender = (activityToken, payload, env) => {
+  const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
+  return postApns(activityToken, {
+    'apns-topic': `${topic}.push-type.liveactivity`,
+    'apns-push-type': 'liveactivity',
+    'apns-priority': '10',
+    'apns-expiration': '0',
+  }, payload, env);
+};
+
+/** One HTTP/2 POST to APNs with the provider token; `headers` holds the push-type specific ones. */
+function postApns(deviceToken: string, headers: Record<string, string>, payload: string, env: ApnsEnv): Promise<ApnsResult> {
   const jwt = apnsJwt();
   if (!jwt || !deviceToken) return Promise.resolve({ sent: false, reason: 'APNS_NOT_CONFIGURED' });
-  const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
   const host = apnsHost(env);
-  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': data.kind || 'orbit', category: APNS_CATEGORY }, ...data });
   return new Promise(resolve => {
     let settled = false;
     const finish = (result: ApnsResult) => {
@@ -94,10 +117,7 @@ export function sendApns(deviceToken: string, title: string, body: string, data:
       ':method': 'POST',
       ':path': `/3/device/${deviceToken}`,
       authorization: `bearer ${jwt}`,
-      'apns-topic': topic,
-      'apns-push-type': 'alert',
-      'apns-priority': '10',
-      'apns-expiration': String(Math.floor(Date.now() / 1000) + 6 * 3600),
+      ...headers,
       'content-type': 'application/json',
     });
     let status = 0;

@@ -230,6 +230,15 @@ final class OrbitNative: ObservableObject {
         } catch { return nil }
     }
 
+    /// The Live Activity's own push token, so the server's watch runs can update or end the card while the app sleeps.
+    /// Through the page (its session), like every other server call. Best effort: the app keeps the card true on its own too.
+    func registerLiveActivity(token: String, since: Date, english: Bool) async {
+        _ = await request("POST", "/api/push/live-activity", body: ["token": token, "since": since.timeIntervalSince1970, "english": english])
+    }
+    func forgetLiveActivity(token: String) async {
+        _ = await request("POST", "/api/push/live-activity-end", body: ["token": token])
+    }
+
     /// «تقرير الأسبوع»: the server builds it; nil when it could not be read.
     func weeklyReport() async -> String? {
         guard let a = await request("GET", "/api/weekly-report"), a.status == 200,
@@ -354,10 +363,16 @@ final class OrbitNative: ObservableObject {
 }
 
 
-// MARK: - Live Activity: an open incident, started and ended by the app itself (no push token, no server)
+// MARK: - Live Activity: an open incident, started by the app; kept true by the app and by the server's watch runs (push token)
 
 @MainActor
 enum OrbitLiveActivity {
+    #if canImport(ActivityKit)
+    /// Activity id -> its push token (hex), once iOS hands one over; the server is told to forget it when the app ends the card.
+    private static var tokens: [String: String] = [:]
+    private static var watched: Set<String> = []
+    #endif
+
     /// One reading in, at most one change out. Needs a trustworthy reading: a failed refresh neither starts nor ends anything.
     static func sync(with d: OData, now: Date = Date()) {
         #if canImport(ActivityKit)
@@ -365,21 +380,25 @@ enum OrbitLiveActivity {
         let all = Activity<OrbitIncidentAttributes>.activities
         // A card past its stale date is still on the Lock Screen: it is the running one (updated or ended), not a stranger to replace.
         let running = all.filter { $0.activityState == .active || $0.activityState == .stale }
-        for extra in running.dropFirst() { Task { await extra.end(nil, dismissalPolicy: .immediate) } }
+        for extra in running.dropFirst() { finish(extra, nil, .immediate) }
         let current = running.first
+        if let current { watchToken(current) }
         let quiet = OrbitShared.readFocus().quietLockScreen
-        switch OrbitLive.decide(usable: OrbitLive.usable(d), bad: d.count(.bad), running: current != nil, quiet: quiet) {
+        let usable = OrbitLive.usable(d)
+        if OrbitLive.clearsHidden(usable: usable, bad: d.count(.bad)) { OrbitShared.writeLiveHidden(false) }
+        switch OrbitLive.decide(usable: usable, bad: d.count(.bad), running: current != nil, quiet: quiet, hidden: OrbitShared.readLiveHidden()) {
         case .none: break
         case .end:
             // A Focus asked for a quiet Lock Screen: the card leaves now; the next reading after the Focus ends brings it back.
-            if let current { Task { await current.end(nil, dismissalPolicy: .immediate) } }
+            if let current { finish(current, nil, .immediate) }
         case .start:
             guard let state = OrbitLive.incident(from: d, since: now, now: now) else { return }
             // A «back to normal» card still on screen from the last incident makes way for the new one.
-            for old in all where old.activityState != .active && old.activityState != .stale { Task { await old.end(nil, dismissalPolicy: .immediate) } }
+            for old in all where old.activityState != .active && old.activityState != .stale { finish(old, nil, .immediate) }
             do {
-                _ = try Activity.request(attributes: OrbitIncidentAttributes(),
-                                         content: ActivityContent(state: state, staleDate: now.addingTimeInterval(OrbitLive.staleAfter)), pushType: nil)
+                let started = try Activity.request(attributes: OrbitIncidentAttributes(),
+                                                   content: ActivityContent(state: state, staleDate: now.addingTimeInterval(OrbitLive.staleAfter)), pushType: .token)
+                watchToken(started)
             } catch { NSLog("[Live] request failed: %@", String(describing: error)) }
         case .update:
             guard let current, var state = OrbitLive.incident(from: d, since: current.content.state.since, now: now) else { return }
@@ -390,8 +409,7 @@ enum OrbitLiveActivity {
             guard let current else { return }
             var state = current.content.state
             state.bad = 0; state.warn = d.count(.warn); state.working = d.working; state.total = d.verifiable.count; state.recovered = true
-            let final = ActivityContent(state: state, staleDate: nil)
-            Task { await current.end(final, dismissalPolicy: .after(now.addingTimeInterval(OrbitLive.recoveredStays))) }
+            finish(current, ActivityContent(state: state, staleDate: nil), .after(now.addingTimeInterval(OrbitLive.recoveredStays)))
         }
         #endif
     }
@@ -400,7 +418,31 @@ enum OrbitLiveActivity {
     static func endAll() {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
-        for a in Activity<OrbitIncidentAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        for a in Activity<OrbitIncidentAttributes>.activities { finish(a, nil, .immediate) }
         #endif
     }
+
+    #if canImport(ActivityKit)
+    /// Ends a card and tells the server to stop sending to it.
+    @available(iOS 16.2, *)
+    private static func finish(_ a: Activity<OrbitIncidentAttributes>, _ content: ActivityContent<OrbitIncidentState>?, _ policy: ActivityUIDismissalPolicy) {
+        if let token = tokens.removeValue(forKey: a.id) { Task { await OrbitNative.shared.forgetLiveActivity(token: token) } }
+        Task { await a.end(content, dismissalPolicy: policy) }
+    }
+
+    /// Hands the card's push token (and each new one iOS rotates to) to the server. Once per activity per launch.
+    @available(iOS 16.2, *)
+    private static func watchToken(_ a: Activity<OrbitIncidentAttributes>) {
+        guard watched.insert(a.id).inserted else { return }
+        Task { @MainActor in
+            for await data in a.pushTokenUpdates {
+                let hex = OrbitLive.hex(data)
+                tokens[a.id] = hex
+                let s = a.content.state
+                await OrbitNative.shared.registerLiveActivity(token: hex, since: s.since, english: s.english)
+            }
+            watched.remove(a.id)
+        }
+    }
+    #endif
 }

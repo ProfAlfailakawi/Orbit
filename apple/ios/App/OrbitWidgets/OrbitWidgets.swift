@@ -10,6 +10,22 @@ struct OrbitWidgetsBundle: WidgetBundle {
     var body: some Widget {
         OrbitStatusWidget()
         if #available(iOS 16.2, *) { OrbitIncidentLiveActivity() }
+        if #available(iOS 18.0, *) { OrbitLiveControl() }
+    }
+}
+
+/// Control Center, the Lock Screen and the Action button: «المدار», Orbit's main live screen.
+@available(iOS 18.0, *)
+struct OrbitLiveControl: ControlWidget {
+    static let kind = "com.dralfailakawi.orbit.live-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenOrbitLiveIntent()) {
+                Label("المدار", systemImage: "circle.circle")
+            }
+        }
+        .displayName("المدار · Orbit")
+        .description("افتح شاشة المدار الحيّة في أوربت. · Open Orbit's live overview.")
     }
 }
 
@@ -298,6 +314,7 @@ struct OrbitIncidentLiveActivity: Widget {
                         OrbitBar(state: s)
                         Text(OrbitLivePhrase.detail(working: s.working, total: s.total, english: s.english))
                             .font(.caption.weight(.medium)).foregroundStyle(OrbitPalette.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        if #available(iOS 17.0, *), !s.recovered { OrbitIncidentActions(english: s.english) }
                     }
                     .environment(\.layoutDirection, s.english ? .leftToRight : .rightToLeft)
                 }
@@ -312,6 +329,31 @@ struct OrbitIncidentLiveActivity: Widget {
             .keylineTint(OrbitPalette.indigo)
             .widgetURL(OrbitLink.url("roster"))
         }
+    }
+}
+
+/// The card's two buttons: «افحص الآن» opens Orbit and reads again (a read, never a write); «أخفِ» ends the card for this incident
+/// without opening the app (a LiveActivityIntent).
+@available(iOS 17.0, *)
+struct OrbitIncidentActions: View {
+    let english: Bool
+    private func say(_ ar: String, _ e: String) -> String { english ? e : ar }
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: OrbitLink.checkURL) {
+                Label(say("افحص الآن", "Check now"), systemImage: "arrow.clockwise")
+                    .font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .background(OrbitPalette.indigo, in: Capsule()).foregroundStyle(OrbitPalette.ink)
+            }
+            Button(intent: OrbitHideIncidentIntent()) {
+                Label(say("أخفِ", "Hide"), systemImage: "eye.slash")
+                    .font(.caption.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .background(OrbitPalette.card, in: Capsule()).foregroundStyle(OrbitPalette.muted)
+            }
+            .buttonStyle(.plain)
+        }
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
     }
 }
 
@@ -396,6 +438,7 @@ struct OrbitIncidentLockScreen: View {
             }
             if type.isAccessibilitySize { stacked } else { row }
             OrbitBar(state: state)
+            if #available(iOS 17.0, *), !state.recovered { OrbitIncidentActions(english: en) }
         }
         .padding(14)
         .foregroundStyle(OrbitPalette.ink)

@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import webpush from 'web-push';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { AlertMemory, PushMessage } from './alerts.ts';
-import { defaultApnsEnv, sendApns, sendApnsWithFallback, type ApnsEnv, type ApnsSender } from './apns.ts';
+import { defaultApnsEnv, sendApns, sendApnsLiveActivity, sendApnsWithFallback, type ApnsEnv, type ApnsSender, type LiveActivitySender } from './apns.ts';
+import type { ProgramRow } from './fleetStatus.ts';
+import { incidentContentState, incidentCounts, liveActivityEvent, liveActivityPayload, LIVE_TOKEN_MAX_AGE_MS, MAX_LIVE_TOKENS, type LiveActivityToken } from './liveActivity.ts';
 
 export interface PushSubscriptionJson { endpoint: string; keys: { p256dh: string; auth: string } }
 /** env: the APNs environment that last accepted this token (absent = the server default). */
@@ -14,7 +16,7 @@ interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv }
 export interface SendResult { sent: number; removed: number }
 /** Limit a send to one device (the welcome message goes only to the device that was just added). */
 export interface SendTarget { nativeToken?: string; endpoint?: string }
-interface Stored { vapid?: { publicKey: string; privateKey: string }; subscriptions: Array<PushSubscriptionJson & { addedAt: number }>; nativeTokens?: Array<NativeDevice>; alerts?: AlertMemory }
+interface Stored { vapid?: { publicKey: string; privateKey: string }; subscriptions: Array<PushSubscriptionJson & { addedAt: number }>; nativeTokens?: Array<NativeDevice>; alerts?: AlertMemory; liveActivities?: Array<LiveActivityToken> }
 
 const MAX_SUBSCRIPTIONS = 10;
 const SUBJECT = 'https://orbitq8.web.app';
@@ -27,8 +29,10 @@ export function validSubscription(value: unknown): value is PushSubscriptionJson
 
 type WebPushSender = (sub: PushSubscriptionJson, payload: string, options: { TTL: number; urgency: 'high' | 'normal'; timeout: number }) => Promise<unknown>;
 
-export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender }) {
+export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender; liveActivity?: LiveActivitySender; now?: () => number }) {
   const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env) => sendApns(token, title, body, data, env));
+  const liveSender: LiveActivitySender = options.liveActivity || sendApnsLiveActivity;
+  const clock = options.now || Date.now;
   const webPushSender: WebPushSender = options.webPush || ((sub, payload, opts) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, opts));
   let state: Stored = { subscriptions: [] };
   const doc = options.firestore?.collection('orbit').doc('push');
@@ -146,5 +150,71 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     return { ...result, devices };
   }
 
-  return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest };
+  // ── Live Activity («برنامج متوقف» on the iPhone Lock Screen): the app registers the card's own push token ──
+
+  /** The app started a card (or iOS rotated its token). since: when the app first saw the incident (ms). Idempotent. */
+  async function registerLiveActivity(token: string, since: number, english: boolean): Promise<void> {
+    const now = clock();
+    const list = (state.liveActivities || []).filter(t => t.token !== token && now - t.addedAt < LIVE_TOKEN_MAX_AGE_MS);
+    const known = (state.liveActivities || []).find(t => t.token === token);
+    const safeSince = Number.isFinite(since) && since > 0 && since <= now + 60_000 ? since : now;
+    state.liveActivities = [{ ...known, token, since: known?.since ?? safeSince, english, addedAt: known?.addedAt ?? now }, ...list].slice(0, MAX_LIVE_TOKENS);
+    await save();
+  }
+
+  /** The app ended its card itself (recovered, a quiet Focus, sign-out): nothing more is sent to it. */
+  async function forgetLiveActivity(token: string): Promise<void> {
+    const before = state.liveActivities?.length || 0;
+    state.liveActivities = (state.liveActivities || []).filter(t => t.token !== token);
+    if (state.liveActivities.length !== before) await save();
+  }
+
+  const liveActivityCount = () => state.liveActivities?.length || 0;
+
+  /**
+   * After a watch run: bring every running card up to date, or end it once nothing is down. Called inside the request that
+   * ran the watch, so it costs nothing between requests. A card whose counts did not change gets nothing (no wasted push).
+   * Ended, expired and dead tokens are forgotten.
+   */
+  async function pushLiveActivities(rows: Pick<ProgramRow, 'tone'>[]): Promise<{ updated: number; ended: number }> {
+    const list = state.liveActivities || [];
+    if (!list.length) return { updated: 0, ended: 0 };
+    const now = clock();
+    const counts = incidentCounts(rows);
+    const event = liveActivityEvent(counts);
+    const keep: LiveActivityToken[] = [];
+    let updated = 0, ended = 0, changed = false;
+    for (const device of list) {
+      if (now - device.addedAt >= LIVE_TOKEN_MAX_AGE_MS) { changed = true; continue; }
+      const contentState = incidentContentState(counts, device.since, device.english, event === 'end');
+      const signature = `${event}:${counts.bad}/${counts.warn}/${counts.working}/${counts.total}`;
+      if (event === 'update' && device.last === signature) { keep.push(device); continue; }
+      const payload = liveActivityPayload(event, contentState, Math.floor(now / 1000));
+      const env = device.env || defaultApnsEnv();
+      let result = await liveSender(device.token, payload, env).catch(() => ({ sent: false } as const));
+      let usedEnv = env;
+      if (!result.sent && 'wrongEnv' in result && result.wrongEnv) {
+        usedEnv = env === 'sandbox' ? 'production' : 'sandbox';
+        result = await liveSender(device.token, payload, usedEnv).catch(() => ({ sent: false } as const));
+      }
+      changed = true;
+      if (result.sent) {
+        if (event === 'end') { ended += 1; continue; }
+        updated += 1;
+        keep.push({ ...device, env: usedEnv, last: signature });
+      } else if ('dead' in result && result.dead) {
+        continue;
+      } else if ('wrongEnv' in result && result.wrongEnv) {
+        continue; // neither environment knows this token
+      } else {
+        keep.push(device); // a timeout or 5xx: try again on the next run
+      }
+    }
+    state.liveActivities = keep;
+    if (changed) await save();
+    return { updated, ended };
+  }
+
+  return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
+    registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities };
 }

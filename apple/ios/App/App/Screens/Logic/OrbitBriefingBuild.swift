@@ -85,14 +85,21 @@ enum OrbitLive {
     /// `usable` is whether the reading can be trusted at all (loaded, no error, not the demo): an unusable reading changes nothing,
     /// so a failed refresh never ends a real incident nor starts a false one.
     /// `quiet` is a Focus that asked for a quiet Lock Screen: a running card leaves at once and none starts, whatever the reading.
-    static func decide(usable: Bool, bad: Int, running: Bool, quiet: Bool = false) -> Decision {
+    /// `hidden` is the card's own «أخفِ»: this incident stays off the Lock Screen (no new card) until nothing is down.
+    static func decide(usable: Bool, bad: Int, running: Bool, quiet: Bool = false, hidden: Bool = false) -> Decision {
         if quiet { return running ? .end : .none }
         guard usable else { return .none }
-        if bad > 0 { return running ? .update : .start }
+        if bad > 0 { return running ? .update : (hidden ? .none : .start) }
         return running ? .recover : .none
     }
 
     static func usable(_ d: OData) -> Bool { d.loaded && d.stateError == nil && !d.demo }
+
+    /// «أخفِ» lasts for one incident: a trustworthy reading with nothing down clears it, so the next incident shows again.
+    static func clearsHidden(usable: Bool, bad: Int) -> Bool { usable && bad == 0 }
+
+    /// An ActivityKit push token as the server expects it (lowercase hex).
+    static func hex(_ token: Data) -> String { token.map { String(format: "%02x", $0) }.joined() }
 }
 
 // MARK: - App Intents and Shortcuts (pure, tested): programs as Shortcuts sees them, and where each intent goes

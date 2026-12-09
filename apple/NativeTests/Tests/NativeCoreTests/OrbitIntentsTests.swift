@@ -129,4 +129,18 @@ final class OrbitIntentsTests: XCTestCase {
         XCTAssertEqual(OrbitLive.decide(usable: true, bad: 2, running: false), .start)
         XCTAssertEqual(OrbitLive.decide(usable: true, bad: 0, running: true), .recover)
     }
+
+    func testHiddenCardStaysHiddenUntilTheIncidentIsOver() {
+        XCTAssertEqual(OrbitLive.decide(usable: true, bad: 2, running: false, hidden: true), .none)
+        // A card that is still running is kept up to date (the server may have pushed it back), and recovery still ends it.
+        XCTAssertEqual(OrbitLive.decide(usable: true, bad: 2, running: true, hidden: true), .update)
+        XCTAssertEqual(OrbitLive.decide(usable: true, bad: 0, running: true, hidden: true), .recover)
+        XCTAssertTrue(OrbitLive.clearsHidden(usable: true, bad: 0))
+        XCTAssertFalse(OrbitLive.clearsHidden(usable: true, bad: 1))
+        XCTAssertFalse(OrbitLive.clearsHidden(usable: false, bad: 0), "a failed reading clears nothing")
+    }
+
+    func testActivityTokenIsLowercaseHex() {
+        XCTAssertEqual(OrbitLive.hex(Data([0x00, 0xAB, 0x7F])), "00ab7f")
+    }
 }
