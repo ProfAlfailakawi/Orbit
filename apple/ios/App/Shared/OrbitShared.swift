@@ -31,6 +31,9 @@ enum OrbitLink {
     static let scheme = "orbit"
     static let known = ["orbit", "roster", "account"]
     static func url(_ destination: String) -> URL { URL(string: "\(scheme)://open/\(destination)")! }
+    /// `orbit://check`: the widget's «افحص الآن». It opens the overview and asks the page to read again (a read, never a write).
+    static let checkURL = URL(string: "\(scheme)://check")!
+    static func isCheck(_ url: URL) -> Bool { url.scheme == scheme && url.host == "check" && (url.path.isEmpty || url.path == "/") }
     /// `orbit://open/<id>` -> `<id>`; nothing for any other shape, and never an id the app does not publish.
     static func destination(from url: URL) -> String? {
         guard url.scheme == scheme, url.host == "open" else { return nil }
@@ -89,6 +92,73 @@ enum OrbitShared {
     }
 
     static func clear() { SecItemDelete(query() as CFDictionary) }
+
+    /// The small widget's «التالي»: which of the (at most three) problems it shows. Wraps; zero when there is none.
+    static func nextSpot(_ current: Int, count: Int) -> Int { count > 0 ? (max(0, current) + 1) % count : 0 }
+    static func spot(_ stored: Int, count: Int) -> Int { count > 0 ? max(0, stored) % count : 0 }
+
+    // MARK: Focus (a device preference, not account data: it outlives a sign-out)
+
+    private static let focusAccount = "focus"
+    private static func focusQuery() -> [String: Any] {
+        var q = query()
+        q[kSecAttrAccount as String] = focusAccount
+        return q
+    }
+
+    static func readFocus() -> OrbitFocus {
+        var q = focusQuery()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
+              let f = try? JSONDecoder().decode(OrbitFocus.self, from: data) else { return .normal }
+        return f
+    }
+
+    static func writeFocus(_ f: OrbitFocus) {
+        guard let data = try? JSONEncoder().encode(f) else { return }
+        let update: [String: Any] = [kSecValueData as String: data]
+        if SecItemUpdate(focusQuery() as CFDictionary, update as CFDictionary) == errSecItemNotFound {
+            var add = focusQuery()
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+}
+
+// MARK: - Focus filter: what Orbit shows while a Focus (Work, Personal, Sleep…) is on
+//
+// Set by the person in Settings > Focus > Orbit. Off duty, the Lock Screen and the widgets can stay quiet: counts only, no
+// program name, and no incident card. The defaults are Orbit as it always was (the system applies them when the Focus ends).
+
+struct OrbitFocus: Codable, Equatable {
+    /// Widgets show counts only: no program name, no server sentence that might hold one.
+    var hideNames: Bool
+    /// No «برنامج متوقف» card on the Lock Screen and in the Dynamic Island while this Focus is on.
+    var quietLockScreen: Bool
+
+    static let normal = OrbitFocus(hideNames: false, quietLockScreen: false)
+    var isNormal: Bool { self == .normal }
+
+    /// The widget reading as this Focus lets it show. Names and the server's own sentences leave; counts stay.
+    func apply(to b: OrbitBriefing) -> OrbitBriefing {
+        guard hideNames else { return b }
+        var out = b
+        out.problems = []
+        out.headline = Self.countsHeadline(bad: b.bad, warn: b.warn, total: b.total, english: b.english)
+        out.detail = OrbitLivePhrase.detail(working: b.working, total: b.total, english: b.english)
+        return out
+    }
+
+    /// «كل البرامج تعمل» / «برنامجان متوقفان» / «3 تحتاج نظرة»: from the counts alone.
+    static func countsHeadline(bad: Int, warn: Int, total: Int, english: Bool) -> String {
+        if total == 0 && bad == 0 && warn == 0 { return english ? "Orbit" : "أوربت" }
+        if bad > 0 { return OrbitLivePhrase.headline(bad: bad, recovered: false, english: english) }
+        if warn > 0 { return english ? (warn == 1 ? "1 needs a look" : "\(warn) need a look") : (warn == 1 ? "برنامج واحد يحتاج نظرة" : "\(warn) تحتاج نظرة") }
+        return english ? "Everything is running" : "كل البرامج تعمل"
+    }
 }
 
 /// The app's own tokens (src/app.css: --btn, --bg, --card, the bad/warn/ok inks), not new colours.

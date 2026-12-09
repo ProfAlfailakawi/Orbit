@@ -41,10 +41,20 @@ enum OrbitSpotlight {
     static let notificationCategory = "ORBIT_ALERT"
     static let limit = 100
 
-    struct Entry: Equatable { var id: String; var title: String; var detail: String }
+    struct Entry: Equatable { var id: String; var title: String; var detail: String; var keywords: [String] = [] }
 
     static func entries(from d: OData) -> [Entry] {
-        d.rows.prefix(limit).map { Entry(id: $0.id, title: $0.name, detail: $0.text) }
+        d.rows.prefix(limit).map { Entry(id: $0.id, title: $0.name, detail: $0.text, keywords: [$0.name, "Orbit", "أوربت"] + statusWords($0.tone)) }
+    }
+
+    /// Searching «متوقف» or «down» finds the programs that are down now (both languages, whatever the page's language).
+    static func statusWords(_ tone: OTone) -> [String] {
+        switch tone {
+        case .bad: return ["متوقف", "معطل", "down", "outage"]
+        case .warn: return ["بطيء", "تحذير", "slow", "warning"]
+        case .ok: return ["يعمل", "سليم", "working", "up"]
+        case .local: return ["محلي", "local"]
+        }
     }
 
     /// The widget reading without its time stamp: only a real change should wake the widgets.
@@ -74,11 +84,60 @@ enum OrbitLive {
 
     /// `usable` is whether the reading can be trusted at all (loaded, no error, not the demo): an unusable reading changes nothing,
     /// so a failed refresh never ends a real incident nor starts a false one.
-    static func decide(usable: Bool, bad: Int, running: Bool) -> Decision {
+    /// `quiet` is a Focus that asked for a quiet Lock Screen: a running card leaves at once and none starts, whatever the reading.
+    static func decide(usable: Bool, bad: Int, running: Bool, quiet: Bool = false) -> Decision {
+        if quiet { return running ? .end : .none }
         guard usable else { return .none }
         if bad > 0 { return running ? .update : .start }
         return running ? .recover : .none
     }
 
     static func usable(_ d: OData) -> Bool { d.loaded && d.stateError == nil && !d.demo }
+}
+
+// MARK: - App Intents and Shortcuts (pure, tested): programs as Shortcuts sees them, and where each intent goes
+
+enum OrbitIntentLogic {
+    /// One program as the system lists it (Shortcuts, Siri suggestions, Spotlight). The page's own words; the id is the server's.
+    struct Program: Equatable { var id: String; var name: String; var detail: String; var tone: OTone }
+
+    /// Every program of the reading, the ones that need a look first (down, slow, working, local), then by name.
+    static func programs(from d: OData?) -> [Program] {
+        guard let d, d.loaded else { return [] }
+        return d.rows
+            .map { Program(id: $0.id, name: $0.name, detail: $0.text, tone: $0.tone) }
+            .sorted { $0.tone.rank != $1.tone.rank ? $0.tone.rank < $1.tone.rank : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The programs whose name (or id) holds the text, ignoring case, diacritics and Arabic letter forms.
+    static func matching(_ text: String, in list: [Program]) -> [Program] {
+        let q = fold(text)
+        guard !q.isEmpty else { return list }
+        return list.filter { fold($0.name).contains(q) || fold($0.id).contains(q) }
+    }
+
+    static func lookup(_ ids: [String], in list: [Program]) -> [Program] {
+        ids.compactMap { id in list.first { $0.id == id } }
+    }
+
+    /// Case, diacritics (harakat included) and the alef/ya/ta-marbuta forms people type interchangeably.
+    static func fold(_ s: String) -> String {
+        var out = s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        for (a, b) in [("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")] { out = out.replacingOccurrences(of: a, with: b) }
+        // Harakat and tatweel are marks the folding above keeps: drop them.
+        out = String(String.UnicodeScalarView(out.unicodeScalars.filter { $0.properties.generalCategory != .nonspacingMark && $0 != "\u{0640}" }))
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func symbol(_ tone: OTone) -> String {
+        switch tone {
+        case .bad: return "exclamationmark.octagon.fill"
+        case .warn: return "exclamationmark.triangle.fill"
+        case .ok: return "checkmark.circle.fill"
+        case .local: return "circle.dashed"
+        }
+    }
+
+    /// The three screens an intent can open. Raw values are the shell's destination ids (`OrbitLink.known`): never renumber.
+    enum Screen: String, CaseIterable { case orbit, roster, account }
 }

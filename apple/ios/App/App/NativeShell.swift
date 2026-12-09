@@ -209,8 +209,7 @@ final class ShellModel: ObservableObject {
               let uid = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return false }
         if uid.hasPrefix("shell:") { shared.open(String(uid.dropFirst(6))); return true }
         if uid.hasPrefix(OrbitSpotlight.programPrefix) {
-            OrbitNative.shared.programRequest = String(uid.dropFirst(OrbitSpotlight.programPrefix.count))
-            shared.open("roster")
+            shared.openProgram(String(uid.dropFirst(OrbitSpotlight.programPrefix.count)))
             return true
         }
         return false
@@ -218,6 +217,7 @@ final class ShellModel: ObservableObject {
 
     /// `orbit://open/<id>` from the Home Screen or Lock Screen widget. Only the destinations the app publishes.
     static func handle(url: URL) -> Bool {
+        if OrbitLink.isCheck(url) { shared.checkNow(); return true }
         guard let id = OrbitLink.destination(from: url) else { return false }
         shared.open(id)
         return true
@@ -235,14 +235,30 @@ final class ShellModel: ObservableObject {
         ]
         KitNotificationActions.shared.install(category: OrbitSpotlight.notificationCategory, buttons: buttons) { [weak self] route in
             guard let self else { return }
-            if route == "check" {
-                self.open("orbit")
-                self.whenSignedIn { Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 800_000_000)
-                    await OrbitNative.shared.perform(.refresh, silent: true)
-                } }
-            } else { self.open(route) }
+            if route == "check" { self.checkNow() } else { self.open(route) }
         }
+    }
+
+    /// «افحص الآن» (a notification button, Siri, Shortcuts, the Action button): opens the overview, then asks the page to check.
+    /// A check only reads; it changes nothing on the server.
+    func checkNow() {
+        open("orbit")
+        whenSignedIn { Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            await OrbitNative.shared.perform(.refresh, silent: true)
+        } }
+    }
+
+    /// One program, from Siri, Shortcuts or Spotlight: the roster opens its page.
+    func openProgram(_ id: String) {
+        OrbitNative.shared.programRequest = id
+        open("roster")
+    }
+
+    /// «إضافة برنامج»: the roster opens its form. Nothing is added until the person fills it in and confirms.
+    func openAddProgram() {
+        OrbitNative.shared.addRequested = true
+        open("roster")
     }
 
     /// The page's theme choice (account menu): «فاتح» is the default, «تلقائي» follows the
@@ -668,7 +684,6 @@ struct TabsShell: View {
                 morePath = [r.id]
             }
         }
-        .modifier(AppQuickAccessTipModifier())
     }
 
     private func choose(_ new: String) {
@@ -677,7 +692,6 @@ struct TabsShell: View {
             return
         }
         selection = new
-        AppQuickAccessHint.markUsed()
         selectionHaptic()
         if new == ShellScript.moreID { morePath = [] } else { model.openDestination(new) }
     }
@@ -698,6 +712,8 @@ struct MoreView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                // The one-time hint is the list's first row, inline: never over the page, the tab bar or the home tab.
+                AppQuickAccessTipRow()
                 ForEach(model.grouped(model.moreItems), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in
@@ -729,6 +745,7 @@ struct MoreView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .onAppear {
                         selectionHaptic()
+                        AppQuickAccessHint.markUsed()
                         // The account sheet and search open over the page the teacher was on.
                         model.openDestination(id)
                     }
@@ -1009,7 +1026,7 @@ enum ShellDebug {
 
 // MARK: - First-use hint (TipKit)
 
-/// Shown once, ever: `MaxDisplayCount(1)`. Closing it, or using the bar it speaks about, invalidates it for good.
+/// Shown once, ever: `MaxDisplayCount(1)`. Closing it, or opening a section of «المزيد», invalidates it for good.
 @available(iOS 17.0, *)
 private struct AppQuickAccessTip: Tip {
     var title: Text { Text(KitConfig.say("أقسام إضافية", "More sections")) }
@@ -1024,25 +1041,15 @@ enum AppQuickAccessHint {
     static func markUsed() {
         if #available(iOS 17.0, *) { AppQuickAccessTip().invalidate(reason: .actionPerformed) }
     }
-    /// Clear of the tab bar in both of its shapes (the classic 49 pt bar and the floating one), measured from the safe area's bottom.
-    static let clearance: CGFloat = 62
 }
 
-/// An inline card that floats above the tab bar, never on it and never as a presentation: a popover would sit over the bar,
-/// take the first tap and hold the presentation slot a `.sheet` needs. The bar itself is not touched.
-private struct AppQuickAccessTipModifier: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
+/// The hint as the first inline row of «المزيد» (iOS 17+). Its close button invalidates it; so does opening any section.
+private struct AppQuickAccessTipRow: View {
+    var body: some View {
         if #available(iOS 17.0, *) {
-            content.overlay(alignment: .bottom) {
-                TipView(AppQuickAccessTip())
-                    .frame(maxWidth: 420)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, AppQuickAccessHint.clearance)
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-            }
-        } else {
-            content
+            TipView(AppQuickAccessTip())
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .listRowBackground(Color.clear)
         }
     }
 }
