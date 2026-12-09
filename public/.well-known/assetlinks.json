@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kw.edu.orbit.app",
+      "sha256_cert_fingerprints": [
+        "71:60:51:FA:4E:1F:BF:3C:71:24:6A:40:CB:1C:A7:91:EF:CE:5B:8F:1B:F4:56:86:E0:35:DE:8A:36:EB:2A:4A"
+      ]
+    }
+  }
+]
