@@ -517,8 +517,7 @@ final class WebSlotController: UIViewController {
     private func noteTabsSide() {
         guard stopsAtBottomBar, view.window != nil, let bar = tabBarController?.tabBar else { return }
         let frame = bar.convert(bar.bounds, to: view)
-        let bottom = !bar.isHidden && bar.window != nil && frame.width > frame.height && frame.minY > view.bounds.midY
-        let side = !bottom
+        let side = KitTabsSide.onSide(visible: !bar.isHidden, inWindow: bar.window != nil, frame: frame)
         if ShellModel.shared.tabsOnSide != side { DispatchQueue.main.async { ShellModel.shared.tabsOnSide = side } }
     }
 
@@ -710,18 +709,24 @@ private func selectionHaptic() {
 /// nothing native sits over the page and there is no second header. The same rule as الجدول (schedule-kw).
 struct WebTabRail<Buttons: View>: ViewModifier {
     let active: Bool
+    /// Whether at least one button is drawn right now: an empty capsule would leave a blank band over the page.
+    let drawn: (ShellModel) -> Bool
     let buttons: () -> Buttons
     @ObservedObject private var shell = ShellModel.shared
-    init(active: Bool = true, @ViewBuilder buttons: @escaping () -> Buttons) { self.active = active; self.buttons = buttons }
+    init(active: Bool = true, drawn: @escaping (ShellModel) -> Bool = { _ in true }, @ViewBuilder buttons: @escaping () -> Buttons) {
+        self.active = active; self.drawn = drawn; self.buttons = buttons
+    }
+
+    private var shows: Bool { shell.tabsOnSide && drawn(shell) }
 
     func body(content: Content) -> some View {
         if active {
             NavigationStack {
                 content
                     .toolbar {
-                        if shell.tabsOnSide { ToolbarItemGroup(placement: .primaryAction) { buttons() } }
+                        if shows { ToolbarItemGroup(placement: .primaryAction) { buttons() } }
                     }
-                    .toolbar(shell.tabsOnSide ? .visible : .hidden, for: .navigationBar)
+                    .toolbar(shows ? .visible : .hidden, for: .navigationBar)
                     .toolbarBackground(.hidden, for: .navigationBar)
             }
         } else {
@@ -1144,12 +1149,19 @@ struct ShellRailButtons: View {
     var bell = true
     @ObservedObject private var shell = ShellModel.shared
 
-    private var alerts: ShellNavItem? {
+    private var alerts: ShellNavItem? { Self.alerts(in: shell) }
+
+    static func alerts(in shell: ShellModel) -> ShellNavItem? {
         let keys = ["notification", "alert", "inbox", "bell", "إشعار", "تنبيه"]
         return shell.destinations.first { item in
             !shell.tabs.contains(where: { $0.id == item.id })
                 && keys.contains { item.id.lowercased().contains($0) || item.label.contains($0) }
         }
+    }
+
+    /// Whether this group draws anything at all for the page as it is now.
+    static func draws(in shell: ShellModel, bell: Bool = true) -> Bool {
+        shell.canSearch || (bell && alerts(in: shell) != nil)
     }
 
     var body: some View {
