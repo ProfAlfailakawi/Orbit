@@ -205,36 +205,28 @@ struct OrbitStatusSnippet: View {
     }
 }
 
-// MARK: App Shortcuts (Arabic and English phrases; each must name the app)
+// MARK: App Shortcuts (English phrases here, Arabic in ar.lproj/AppShortcuts.strings; each must name the app)
 
 @available(iOS 16.0, *)
 struct OrbitShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OrbitStatusIntent(), phrases: [
-            "حالة \(.applicationName)",
-            "هل برامج \(.applicationName) تعمل",
             "\(.applicationName) status",
             "Is everything running in \(.applicationName)",
         ], shortTitle: "الحالة · Status", systemImageName: "circle.circle")
         AppShortcut(intent: CheckNowIntent(), phrases: [
-            "افحص \(.applicationName) الآن",
-            "افحص البرامج في \(.applicationName)",
             "Check \(.applicationName) now",
             "Run a check in \(.applicationName)",
         ], shortTitle: "افحص الآن · Check now", systemImageName: "arrow.clockwise")
         AppShortcut(intent: OpenProgramIntent(), phrases: [
-            "افتح \(\.$program) في \(.applicationName)",
-            "افتح برنامجاً في \(.applicationName)",
             "Open \(\.$program) in \(.applicationName)",
             "Open a program in \(.applicationName)",
         ], shortTitle: "برنامج · Program", systemImageName: "square.stack.3d.up")
         AppShortcut(intent: OpenOrbitScreenIntent(), phrases: [
-            "افتح \(\.$screen) في \(.applicationName)",
-            "افتح \(.applicationName)",
             "Open \(\.$screen) in \(.applicationName)",
+            "Open \(.applicationName)",
         ], shortTitle: "افتح · Open", systemImageName: "circle.circle")
         AppShortcut(intent: AddProgramIntent(), phrases: [
-            "أضف برنامجاً إلى \(.applicationName)",
             "Add a program to \(.applicationName)",
         ], shortTitle: "أضف · Add", systemImageName: "plus.circle")
     }

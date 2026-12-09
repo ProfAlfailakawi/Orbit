@@ -1,0 +1,10 @@
+/* Arabic phrases for Siri and Shortcuts (OrbitShortcuts in OrbitIntents.swift). */
+"${applicationName} status" = "حالة ${applicationName}";
+"Is everything running in ${applicationName}" = "هل برامج ${applicationName} تعمل";
+"Check ${applicationName} now" = "افحص ${applicationName} الآن";
+"Run a check in ${applicationName}" = "افحص البرامج في ${applicationName}";
+"Open ${program} in ${applicationName}" = "افتح ${program} في ${applicationName}";
+"Open a program in ${applicationName}" = "افتح برنامجاً في ${applicationName}";
+"Open ${screen} in ${applicationName}" = "افتح ${screen} في ${applicationName}";
+"Open ${applicationName}" = "افتح ${applicationName}";
+"Add a program to ${applicationName}" = "أضف برنامجاً إلى ${applicationName}";
