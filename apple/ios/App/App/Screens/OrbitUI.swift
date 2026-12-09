@@ -110,10 +110,12 @@ struct OMenu: ToolbarContent {
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(en ? "More options" : "المزيد من الخيارات")
         }
+#if canImport(UIKit) // Duo rail: the shell that defines these buttons is iPhone/iPad only
         ShellRailSpacer()
         ToolbarItemGroup(placement: .primaryAction) {
             ShellRailButtons()
         }
+#endif
     }
 }
 
