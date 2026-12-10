@@ -492,12 +492,12 @@ export default function App() {
         case 'refresh': if (isSyncing) return { ok: false, code: 'busy' }; await handleSync(); return { ok: true };
         case 'add': {
           const a = (arg ?? {}) as { name?: unknown; link?: unknown };
-          try { return { ok: true, message: await withHaptics(() => handleAdd(String(a.name ?? ''), String(a.link ?? ''))) }; }
+          try { return { ok: true, message: await handleAdd(String(a.name ?? ''), String(a.link ?? '')) }; }
           catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذر إضافة البرنامج.' }; }
         }
         case 'remove': {
           if (!isNativeProgramId(arg) || !mine.some(m => m.id === arg)) return { ok: false, code: 'not-allowed' };
-          try { await withHaptics(() => handleRemove(arg)); return { ok: true }; }
+          try { await handleRemove(arg); return { ok: true }; }
           catch (error) { return { ok: false, code: 'failed', message: error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'تعذرت الإزالة الآن، حاول بعد قليل.' }; }
         }
         case 'copy': {
