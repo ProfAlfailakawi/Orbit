@@ -24,6 +24,7 @@ import { devicesPhrase } from './lib/devicesPhrase';
 import { displayName } from './core/displayName';
 import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
 import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
+import { withHaptics } from './lib/nativeHaptics';
 
 const ORBIT_BUILD_ID = import.meta.env.VITE_ORBIT_BUILD_ID || 'development';
 
@@ -623,8 +624,8 @@ export default function App() {
         summary={summary}
         platforms={platforms}
         tokenMissing={githubTokenConfigured === false}
-        onAdd={handleAdd}
-        onRemove={handleRemove}
+        onAdd={(nameAr, link) => withHaptics(() => handleAdd(nameAr, link))}
+        onRemove={(id) => withHaptics(() => handleRemove(id))}
         onExplain={handleExplain}
         notices={(
           <>
