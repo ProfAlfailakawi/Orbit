@@ -333,7 +333,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
           ) : (
             <p className="hero-hint"><Icon name="tap" size={18} />اضغط أي قمر لترى اسمه ومشكلته</p>
           )}
-          {selected && <ErrorDetails key={selected.platform.id} detail={plainStatus(selected.text).detail} />}
+          {selected && <ErrorDetails key={"raw-" + selected.platform.id} detail={plainStatus(selected.text).detail} />}
           {selected && explained?.id === selected.platform.id && (
             <div className="explain" role="status" aria-live="polite">
               {explained.state === 'loading' && <p className="explain-wait">جارٍ الشرح…</p>}
