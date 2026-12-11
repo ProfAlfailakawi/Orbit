@@ -20,9 +20,11 @@ struct ORow: Codable, Equatable, Identifiable {
     var needsCopy: Bool
     var early: Bool
     var incidents: Int
+    /// The raw technical line the page shortened into `text`; shown only under «التفاصيل».
+    var detail: String?
 
-    init(id: String, name: String, tone: OTone, text: String, needsCopy: Bool = false, early: Bool = false, incidents: Int = 0) {
-        self.id = id; self.name = name; self.tone = tone; self.text = text; self.needsCopy = needsCopy; self.early = early; self.incidents = incidents
+    init(id: String, name: String, tone: OTone, text: String, needsCopy: Bool = false, early: Bool = false, incidents: Int = 0, detail: String? = nil) {
+        self.id = id; self.name = name; self.tone = tone; self.text = text; self.needsCopy = needsCopy; self.early = early; self.incidents = incidents; self.detail = detail
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: K.self)
@@ -34,8 +36,9 @@ struct ORow: Codable, Equatable, Identifiable {
         needsCopy = (try? c.decode(Bool.self, forKey: .needsCopy)) ?? false
         early = (try? c.decode(Bool.self, forKey: .early)) ?? false
         incidents = (try? c.decode(Int.self, forKey: .incidents)) ?? 0
+        detail = try? c.decode(String.self, forKey: .detail)
     }
-    private enum K: String, CodingKey { case id, name, tone, text, needsCopy, early, incidents }
+    private enum K: String, CodingKey { case id, name, tone, text, needsCopy, early, incidents, detail }
 }
 
 struct OSummary: Codable, Equatable {

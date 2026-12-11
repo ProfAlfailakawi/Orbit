@@ -11,6 +11,7 @@
  */
 import type { ProgramRow, Summary } from '../core/fleetStatus.ts';
 import { displayName } from '../core/displayName.ts';
+import { plainStatus } from '../core/plainError.ts';
 
 export type NativeTone = 'bad' | 'warn' | 'ok' | 'local';
 
@@ -21,6 +22,8 @@ export type NativeRowData = {
   tone: NativeTone;
   /** جملة الحالة الواحدة. */
   text: string;
+  /** The raw technical line, only when `text` had to be shortened for a person. */
+  detail: string | null;
   needsCopy: boolean;
   early: boolean;
   incidents: number;
@@ -98,14 +101,15 @@ export function buildNativeData(input: NativeDataInput): NativeData {
       id: cut(r.platform.id, 80),
       name: cut(displayName(r.platform), 120),
       tone: r.tone,
-      text: cut(r.text, 400),
+      text: cut(plainStatus(r.text).plain, 400),
+      detail: plainStatus(r.text).detail ? cut(r.text, 1200) : null,
       needsCopy: r.needsCopy,
       early: !!r.early,
       incidents: r.incidents.length,
     })),
     summary: {
       bad: input.summary.bad, warn: input.summary.warn, tone: input.summary.tone,
-      headline: cut(input.summary.headline, 200), buttonLabel: input.summary.buttonLabel, reason: input.summary.reason ? cut(input.summary.reason, 400) : null,
+      headline: cut(input.summary.headline, 200), buttonLabel: input.summary.buttonLabel, reason: input.summary.reason ? cut(plainStatus(input.summary.reason).plain, 400) : null,
     },
     lastCheckAt: input.lastCheckAt,
     watch: input.watch,

@@ -3,6 +3,8 @@ import type { PlatformRecord } from '../core/types';
 import { Icon, Mark } from './Mark';
 import { apiFetch } from '../core/api';
 import { displayName } from '../core/displayName';
+import { plainFailure, plainStatus, type Plain } from '../core/plainError';
+import { ErrorDetails } from './ErrorDetails';
 import { buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
 import { listenForAsks } from '../native/orbitAsk';
 import { REWIND_HOURS, agoLabel, driftMarks, driftStart, momentText, toneAt } from '../core/rewind';
@@ -105,7 +107,7 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect, rewound = nu
         {active ? (
           <>
             <strong className={'orbit-name orbit-name-' + active.tone} dir="ltr">{shortName(active.platform)}</strong>
-            <small>{active.text}</small>
+            <small>{plainStatus(active.text).plain}</small>
           </>
         ) : (
           <>
@@ -123,7 +125,7 @@ function Orbit({ rows, logos, working, total, selectedId, onSelect, rewound = nu
             return (
               <button key={p.id} type="button" className={'sat sat-' + row.tone + (selectedId === p.id ? ' is-selected' : '')}
                 style={{ left: `${50 + 50 * Math.cos(angle)}%`, top: `${50 + 50 * Math.sin(angle)}%`, '--k': k } as React.CSSProperties}
-                aria-pressed={selectedId === p.id} aria-label={`${shortName(p)}: ${row.text}`}
+                aria-pressed={selectedId === p.id} aria-label={`${shortName(p)}: ${plainStatus(row.text).plain}`}
                 onMouseEnter={() => setHoverId(p.id)} onMouseLeave={() => setHoverId(null)}
                 onFocus={() => setHoverId(p.id)} onBlur={() => setHoverId(null)}
                 onClick={() => onSelect(selectedId === p.id ? null : p.id)}>
@@ -208,7 +210,7 @@ function Roster({ rows, logos, selectedId, onPick }: { rows: ProgramRow[]; logos
                 </span>
                 <span className="rs-info">
                   <strong dir="ltr">{shortName(p)}</strong>
-                  <span>{row.text}</span>
+                  <span>{plainStatus(row.text).plain}</span>
                 </span>
               </button>
             </li>
@@ -226,7 +228,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [link, setLink] = useState('');
-  const [feedback, setFeedback] = useState('');
+  const [feedback, setFeedback] = useState<Plain | null>(null);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [explained, setExplained] = useState<{ id: string; state: 'loading' | 'failed' | Explanation } | null>(null);
@@ -277,9 +279,9 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true); setFeedback('');
-    try { setFeedback(await onAdd(name, link)); setName(''); setLink(''); }
-    catch (error) { setFeedback(error instanceof Error ? error.message : 'تعذر إضافة البرنامج'); }
+    setBusy(true); setFeedback(null);
+    try { setFeedback({ plain: await onAdd(name, link), detail: null }); setName(''); setLink(''); }
+    catch (error) { setFeedback(plainFailure(error, 'تعذر إضافة البرنامج.')); }
     finally { setBusy(false); }
   };
 
@@ -316,7 +318,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
               </span>
               <div className="detail-info">
                 <strong dir="ltr">{shortName(selected.platform)}</strong>
-                <span>{selected.text}</span>
+                <span>{plainStatus(selected.text).plain}</span>
               </div>
               {selected.needsCopy && (
                 <span className="detail-actions">
@@ -331,6 +333,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
           ) : (
             <p className="hero-hint"><Icon name="tap" size={18} />اضغط أي قمر لترى اسمه ومشكلته</p>
           )}
+          {selected && <ErrorDetails key={selected.platform.id} detail={plainStatus(selected.text).detail} />}
           {selected && explained?.id === selected.platform.id && (
             <div className="explain" role="status" aria-live="polite">
               {explained.state === 'loading' && <p className="explain-wait">جارٍ الشرح…</p>}
@@ -347,7 +350,8 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
           )}
           {moment.when && <p className="hero-when"><Icon name="history" size={14} />{moment.when}</p>}
           <h1>{moment.headline}</h1>
-          {summary.reason && <p className="reason">{moment.reasonLabel + summary.reason}</p>}
+          {summary.reason && <p className="reason">{moment.reasonLabel + plainStatus(summary.reason).plain}</p>}
+          {summary.reason && <ErrorDetails detail={plainStatus(summary.reason).detail} />}
           <p className="hero-muted" aria-live="polite"><span className="pulse" aria-hidden="true" />{lastCheckLabel(platforms)}</p>
           {rows.length > 0 && <Rewind hoursBack={hoursBack} onChange={setHoursBack} marks={marks} names={names} working={shownWorking} total={verifiable.length} />}
           {rows.length > 0 && (
@@ -398,9 +402,9 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
             </label>
             <div className="actions">
               <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'جارٍ الإضافة…' : 'إضافة'}</button>
-              <button className="btn" type="button" onClick={() => { setAddOpen(false); setFeedback(''); }}>إغلاق</button>
+              <button className="btn" type="button" onClick={() => { setAddOpen(false); setFeedback(null); }}>إغلاق</button>
             </div>
-            {feedback && <p className="muted" role="status">{feedback}</p>}
+            {feedback && <div role="status"><p className="muted">{feedback.plain}</p><ErrorDetails key={feedback.detail} detail={feedback.detail} /></div>}
             {mine.length > 0 && (
               <div className="mine">
                 <p className="muted">برامج أضفتها</p>
@@ -408,7 +412,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
                   <div className="mine-row" key={p.id}>
                     <bdi dir="ltr">{shortName(p)}</bdi>
                     {removing === p.id
-                      ? <button type="button" className="btn btn-danger" onClick={() => { setRemoving(null); setFeedback(''); onRemove(p.id).catch(error => setFeedback(error instanceof Error && /[\u0600-\u06FF]/.test(error.message) ? error.message : 'تعذرت الإزالة الآن، حاول بعد قليل.')); }}>تأكيد الإزالة</button>
+                      ? <button type="button" className="btn btn-danger" onClick={() => { setRemoving(null); setFeedback(null); onRemove(p.id).catch(error => setFeedback(plainFailure(error, 'تعذرت الإزالة الآن، حاول بعد قليل.'))); }}>تأكيد الإزالة</button>
                       : <button type="button" className="btn" onClick={() => setRemoving(p.id)}>إزالة</button>}
                   </div>
                 ))}

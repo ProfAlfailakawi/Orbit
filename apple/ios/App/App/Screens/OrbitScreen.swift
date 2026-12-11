@@ -188,6 +188,7 @@ struct OrbitScreen: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel(ot("إغلاق", "Close")).frame(minWidth: 44, minHeight: 44)
             }
+            if let raw = row.detail { ORawDetail(raw: raw, tint: OColor.heroMuted) }
             if row.needsCopy { detailActions(row) }
         }
         .transition(.opacity)
@@ -221,6 +222,23 @@ extension OrbitNative {
         addRequested = true
         ShellModel.shared.openDestination("roster")
         ShellModel.shared.open("roster")
+    }
+}
+
+/// «التفاصيل»: the raw technical line behind the short Arabic status, selectable for copying.
+struct ORawDetail: View {
+    let raw: String
+    var tint: Color = KitTheme.textSecondary
+    @Environment(\.oEnglish) private var en
+
+    var body: some View {
+        DisclosureGroup {
+            Text(verbatim: raw).font(.caption.monospaced()).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+        } label: {
+            Text(en ? "Details" : "التفاصيل").font(.footnote.weight(.semibold))
+        }
+        .tint(tint).foregroundStyle(tint)
     }
 }
 
