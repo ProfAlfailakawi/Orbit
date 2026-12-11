@@ -1,27 +1,56 @@
 /**
- * The iPhone's «برنامج متوقف» Live Activity, updated and ended from the server (APNs push type `liveactivity`).
+ * The iPhone's «برنامج متوقف» Live Activity: what it says, and the APNs payload (push type `liveactivity`) that starts,
+ * updates or ends it from the server. Pure; the sending and the stored records are in pushService.ts.
  *
- * The app starts the card itself, from a reading it already holds, and hands the server the activity's own push token.
- * After that, each watch run (a request the scheduler or the dashboard already makes: no timer, no polling here) brings the
- * card up to date, and ends it once nothing is down. Counts only, as on the card today: no program name, no link, no account.
- * The content state is encoded exactly as the app's `OrbitIncidentState` (Codable, `since` in seconds since 2001).
+ * What travels to the Lock Screen: counts, times and, only when exactly one program is down and the device allows names,
+ * that program's own name (the app shows it in the unlocked Dynamic Island only). No account, no link, no person, no amount.
+ * The content state is encoded exactly as the app's `OrbitIncidentState` (Codable, dates in seconds since 2001);
+ * apple/NativeTests/Tests/NativeCoreTests/orbit-live-contract.json is generated from this file and decoded by the Swift tests.
  */
+import { displayName } from './displayName.ts';
 import type { ProgramRow } from './fleetStatus.ts';
+import type { ApnsEnv } from './apns.ts';
 
-/** One running card on one device. since: when the app first saw this incident (ms since 1970). */
-export interface LiveActivityToken { token: string; since: number; english: boolean; addedAt: number; env?: 'production' | 'sandbox'; last?: string }
+/** The part of a program row the card needs. */
+export type LiveRow = Pick<ProgramRow, 'tone'> & { platform?: ProgramRow['platform'] };
+
+/** One running card on one device. since: when this incident was first seen (ms since 1970). */
+export interface LiveActivityToken {
+  token: string; since: number; english: boolean; addedAt: number; env?: ApnsEnv;
+  /** Signature of what was last sent, the count of programs down in it, and when. */
+  last?: string; lastBad?: number; sentAt?: number;
+  /** Hash of the device key that registered it (absent: an older build, which registers through the page). */
+  device?: string;
+  /** false: a Focus on this device asked for no program names. */
+  names?: boolean;
+}
+/** An iPhone allowed to talk about its own card without the page: the key's hash, and its push-to-start token. */
+export interface LiveDevice {
+  hash: string; addedAt: number; usedAt: number;
+  startToken?: string; env?: ApnsEnv; english?: boolean; names?: boolean;
+  /** `since` of the incident this device already has (or had) a card for: one start per device per incident. */
+  startedFor?: number;
+}
+/** What the server remembers between runs: the open incident, and when programs went down (for «أعطال اليوم»). */
+export interface LiveMemory { incident: { since: number; down: string[] } | null; outages: number[] }
 export interface IncidentCounts { bad: number; warn: number; working: number; total: number }
+export interface LiveReading extends IncidentCounts { down: string[]; name?: string }
 
 /** Seconds between 1970 and 2001 (Swift's default `Date` encoding is seconds since 2001). */
-const APPLE_EPOCH = 978_307_200;
+export const APPLE_EPOCH = 978_307_200;
 /** Same as the app (OrbitLive.staleAfter / recoveredStays). */
 export const LIVE_STALE_SECONDS = 30 * 60;
 export const LIVE_RECOVERED_STAYS_SECONDS = 5 * 60;
+/** An unchanged card is sent again (priority 5) once the last push is this old, so a steady outage never reads as old. */
+export const LIVE_REFRESH_AFTER_MS = 10 * 60_000;
 /** Apple ends a Live Activity after at most 12 hours on the Lock Screen: an older token can only be a dead one. */
 export const LIVE_TOKEN_MAX_AGE_MS = 12 * 3600 * 1000;
+export const LIVE_DEVICE_MAX_IDLE_MS = 90 * 24 * 3600 * 1000;
 export const MAX_LIVE_TOKENS = 10;
+export const MAX_LIVE_DEVICES = 5;
 
 export const validLiveActivityToken = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32,400}$/i.test(value);
+export const validDeviceKey = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 
 /** The same counts the app shows: down, slow, working out of the programs that can be verified (local ones are not). */
 export function incidentCounts(rows: Pick<ProgramRow, 'tone'>[]): IncidentCounts {
@@ -34,7 +63,34 @@ export function incidentCounts(rows: Pick<ProgramRow, 'tone'>[]): IncidentCounts
   };
 }
 
-export function incidentContentState(counts: IncidentCounts, since: number, english: boolean, recovered: boolean) {
+export function liveReading(rows: LiveRow[]): LiveReading {
+  const down = rows.map((r, i) => ({ r, id: r.platform?.id ?? String(i) })).filter(x => x.r.tone === 'bad');
+  const only = down.length === 1 ? down[0].r.platform : undefined;
+  return { ...incidentCounts(rows), down: down.map(x => x.id), ...(only ? { name: displayName(only).slice(0, 60) } : {}) };
+}
+
+/**
+ * Folds one reading into the memory. The very first reading is the baseline: programs already down are the open incident,
+ * but they are not counted as outages of today.
+ */
+export function observeIncident(memory: LiveMemory | undefined, down: string[], now: number): LiveMemory {
+  const outages = (memory?.outages || []).filter(at => now - at < 2 * 24 * 3600_000);
+  if (memory) for (const id of down) if (!memory.incident?.down.includes(id)) outages.push(now);
+  return {
+    incident: down.length ? { since: memory?.incident?.since ?? now, down: [...down].sort() } : null,
+    outages: outages.slice(-200),
+  };
+}
+
+const kuwaitDay = (at: number) => new Date(at + 3 * 3600_000).toISOString().slice(0, 10);
+export const outagesToday = (outages: number[], now: number) => outages.filter(at => kuwaitDay(at) === kuwaitDay(now)).length;
+
+export interface ContentInput {
+  counts: IncidentCounts; since: number; english: boolean; recovered: boolean;
+  today?: number; name?: string; checked?: number; now?: number;
+}
+
+export function incidentContentState({ counts, since, english, recovered, today, name, checked, now }: ContentInput) {
   return {
     bad: recovered ? 0 : counts.bad,
     warn: counts.warn,
@@ -43,18 +99,41 @@ export function incidentContentState(counts: IncidentCounts, since: number, engl
     since: since / 1000 - APPLE_EPOCH,
     english,
     recovered,
+    ...(today ? { today } : {}),
+    ...(recovered && now !== undefined ? { minutes: Math.max(1, Math.round((now - since) / 60_000)) } : {}),
+    ...(!recovered && name ? { name } : {}),
+    ...(checked !== undefined ? { checked: checked / 1000 - APPLE_EPOCH } : {}),
   };
 }
 
-export type LiveActivityEvent = 'update' | 'end';
+export type LiveActivityEvent = 'start' | 'update' | 'end';
 
 /** While anything is down the card is updated; once nothing is, it shows «عادت كل البرامج للعمل» and ends. */
-export const liveActivityEvent = (counts: IncidentCounts): LiveActivityEvent => (counts.bad > 0 ? 'update' : 'end');
+export const liveActivityEvent = (counts: IncidentCounts): 'update' | 'end' => (counts.bad > 0 ? 'update' : 'end');
 
-/** ActivityKit payload: no alert and no sound, so nothing is ever announced; the card on the Lock Screen just changes. */
-export function liveActivityPayload(event: LiveActivityEvent, contentState: Record<string, unknown>, nowSeconds: number): string {
+export interface LiveAlert { title: string; body: string; sound?: 'default' }
+
+/** The two moments that may light the screen: programs going down, and everything coming back. No names. */
+export function liveAlert(kind: 'down' | 'recovered', bad: number, english: boolean, sound: boolean): LiveAlert {
+  const body = kind === 'recovered'
+    ? (english ? 'All programs are back' : 'عادت كل البرامج للعمل')
+    : english ? (bad === 1 ? '1 program is down' : `${bad} programs are down`)
+      : bad === 1 ? 'برنامج واحد متوقف' : bad === 2 ? 'برنامجان متوقفان' : bad <= 10 ? `${bad} برامج متوقفة` : `${bad} برنامجاً متوقفاً`;
+  return { title: english ? 'Orbit' : 'أوربت', body, ...(sound ? { sound: 'default' as const } : {}) };
+}
+
+export function liveActivityPayload(event: LiveActivityEvent, contentState: Record<string, unknown>, nowSeconds: number, alert?: LiveAlert): string {
   const aps: Record<string, unknown> = { timestamp: nowSeconds, event, 'content-state': contentState };
-  if (event === 'update') aps['stale-date'] = nowSeconds + LIVE_STALE_SECONDS;
-  else aps['dismissal-date'] = nowSeconds + LIVE_RECOVERED_STAYS_SECONDS;
+  if (event === 'end') aps['dismissal-date'] = nowSeconds + LIVE_RECOVERED_STAYS_SECONDS;
+  else {
+    aps['stale-date'] = nowSeconds + LIVE_STALE_SECONDS;
+    aps['relevance-score'] = 100;
+  }
+  if (event === 'start') {
+    aps['attributes-type'] = 'OrbitIncidentAttributes';
+    aps.attributes = { kind: 'incident' };
+    aps['input-push-token'] = 1; // iOS 18: hand back an update token for the card just started
+  }
+  if (alert) aps.alert = alert;
   return JSON.stringify({ aps });
 }

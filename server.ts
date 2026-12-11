@@ -17,6 +17,8 @@ import { createPasskeyService, firestorePasskeyStore, memoryPasskeyStore, regist
 import { validApnsToken } from './src/core/apns.ts';
 import { computeAlertChanges, type PushMessage } from './src/core/alerts.ts';
 import { validLiveActivityToken } from './src/core/liveActivity.ts';
+import { registerLiveRoutes } from './src/server/liveRoutes.ts';
+import { createHeartbeatBooker, heartbeatConfig, triggerClaimsAllowed } from './src/server/liveTrigger.ts';
 import { createRateGate } from './src/core/rateGate.ts';
 import { applyCert, certDue } from './src/core/certs.ts';
 import { readCertificate } from './src/core/tlsExpiry.ts';
@@ -334,8 +336,14 @@ async function startServer() {
   await tokenWatch.load();
   for (const id of movedProgramIds) { void siteService.refresh({ id, force: true }).catch(() => undefined); void logoService.refresh({ id, force: true }).catch(() => undefined); }
 
+  const heartbeat = heartbeatConfig(process.env);
+  const bookHeartbeat = createHeartbeatBooker(heartbeat, async () => {
+    const { GoogleAuth } = await import('google-auth-library');
+    return new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getAccessToken();
+  });
+
   /** Tell the owner's devices about new problems and recoveries since the last time anything was sent. */
-  async function notifyChanges() {
+  async function notifyChanges(live: { heartbeat?: boolean; checked?: boolean } = {}) {
     try {
       // Remember what went wrong and when: the weekly report is built from this log.
       const stamp = new Date().toISOString();
@@ -350,8 +358,9 @@ async function startServer() {
       const { messages, next } = computeAlertChanges(buildRows(platforms, incidents, events), pushService.alerts());
       await pushService.setAlerts(next);
       if (messages.length) await pushService.send(messages);
-      // The iPhone's «برنامج متوقف» card follows the same reading (updated, or ended once nothing is down).
-      await pushService.pushLiveActivities(buildRows(platforms, incidents, events));
+      // The iPhone's «برنامج متوقف» card follows the same reading (started, updated, or ended once nothing is down).
+      await pushService.pushLiveActivities(buildRows(platforms, incidents, events), { ...live, sounded: messages.length > 0 });
+      if (pushService.needsHeartbeat()) await bookHeartbeat();
     } catch (error) {
       console.warn('ORBIT alert check failed:', error instanceof Error ? error.message : 'unknown');
     }
@@ -386,6 +395,9 @@ async function startServer() {
   // a valid x-orbit-demo id is answered from synthetic fixtures inside the gate and never reaches real handlers.
   // Kill switch: ORBIT_DEMO_ENABLED=0. See src/server/demoSandbox.ts.
   app.use('/api', createDemoGate().gate);
+
+  // The native apps' own Live Activity calls (device key, no page session): see src/server/liveRoutes.ts.
+  registerLiveRoutes(app, { push: pushService, check: () => recheckSites(), rows: () => buildRows(platforms, incidents, events) });
 
   // Independent liveness only: no app health information, secrets or authenticated data.
   // /api/healthz is the documented public URL: Cloud Run's front end reserves the exact path /healthz and answers it
@@ -732,7 +744,12 @@ async function startServer() {
       const found = sensorHub.findings(programId);
       let changed = false;
       platforms = platforms.map(p => { if (p.id !== programId) return p; const next = applySensor(p, found, now); changed = changed || next !== p; return next; });
-      if (changed) { broadcastRealtimeUpdate('SENSOR'); void persistenceQueue.then(() => notifyChanges()).catch(() => {}); }
+      if (changed) {
+        broadcastRealtimeUpdate('SENSOR');
+        // Answered after the alerts are out: Cloud Run gives the instance CPU only while a request is open.
+        void persistenceQueue.then(() => notifyChanges()).catch(() => {}).then(() => { res.status(204).end(); });
+        return;
+      }
     }
     return res.status(204).end();
   });
@@ -835,6 +852,11 @@ async function startServer() {
   }));
   // The iPhone app's Live Activity («برنامج متوقف»): it hands over the card's own push token so the next watch run can update or
   // end the card. Counts only travel back; the token is forgotten when the card ends or after 12 hours.
+  // The key the app then uses on /api/live/* without a page (operator session only, behind the /api gate).
+  app.post('/api/push/live-device', asyncRoute(async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ key: await pushService.createLiveDevice() });
+  }));
   app.post('/api/push/live-activity', asyncRoute(async (req, res) => {
     if (!validLiveActivityToken(req.body?.token)) return res.status(400).json({ error: 'رمز البطاقة غير صالح' });
     const since = Number(req.body?.since) * 1000;
@@ -1277,6 +1299,41 @@ async function startServer() {
     } finally { watchActive = false; }
   }
 
+  /**
+   * Visit program websites again now (all of them for «افحص الآن», only those down for the heartbeat), then bring the alerts
+   * and cards up to date. Websites only: no GitHub, certificate, domain or log reads, so it stays short and free.
+   */
+  async function recheckSites(only?: string[]) {
+    if (!watchActive) {
+      watchActive = true;
+      try {
+        const now = new Date().toISOString();
+        const targets = platforms
+          .filter(p => p.lifecycleState === 'active' && p.runtimeMode !== 'local-only' && p.runtimeMode !== 'github-local' && (!only || only.includes(p.id)))
+          .map(p => ({ id: p.id, url: siteService.url(p) })).filter((t): t is { id: string; url: string } => Boolean(t.url));
+        const visited = await pool(targets, 6, 12_000, async t => ({ ...t, visit: await visitSite(t.url, visitDeps) }));
+        const byId = new Map(visited.map(v => [v.id, v]));
+        platforms = platforms.map(p => { const v = byId.get(p.id); return v ? applyVisit(p, v.url, v.visit, now) : p; });
+        if (visited.length) broadcastRealtimeUpdate('SITE_RECHECK');
+        await persistenceQueue;
+      } finally { watchActive = false; }
+    }
+    await notifyChanges(only ? { heartbeat: true } : { checked: true });
+  }
+
+  // Booked by Cloud Tasks while a card is up for an open incident; only the trigger account may call it.
+  app.post('/internal/live/heartbeat', asyncRoute(async (req, res) => {
+    const token = /^Bearer (\S+)$/.exec(req.get('authorization') || '')?.[1];
+    if (!heartbeat || !token) return res.status(401).end();
+    try {
+      const { OAuth2Client } = await import('google-auth-library');
+      const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience: heartbeat.audience });
+      if (!triggerClaimsAllowed(ticket.getPayload(), heartbeat.serviceAccount, heartbeat.audience)) return res.status(403).end();
+    } catch { return res.status(401).end(); }
+    if (pushService.needsHeartbeat()) await recheckSites(pushService.downNow());
+    return res.status(204).end();
+  }));
+
   // Weekly summary: pushed to the owner's phone by a Monday schedule, and readable (to copy) from the dashboard.
   app.post('/internal/scheduler/weekly-report', asyncRoute(async (req, res) => {
     const rejection = await schedulerRejection(req);
@@ -1331,6 +1388,8 @@ async function startServer() {
       await persistenceQueue;
       const healthy = result.syncedResults.length > 0 && result.syncedResults.every(item => item.integrity === 'Live');
       if (!persistenceHealthy) throw new Error('Firestore state persistence failed');
+      // One unreadable repository must not keep the others' news from the owner.
+      if (!healthy) await notifyChanges();
       if (!healthy) throw new Error('One or more monitored repositories are unavailable');
       await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}), successful: true });
       await notifyChanges();

@@ -1,0 +1,63 @@
+/**
+ * What the native apps call without a page: a Live Activity's life goes on while the app is closed, with no WebView and no
+ * session. These routes sit before the session gate and accept a device key (issued to a signed-in app by
+ * POST /api/push/live-device) or, for «forget this», the push token itself. They return counts at most.
+ */
+import type express from 'express';
+import { createRateGate } from '../core/rateGate.ts';
+import { validLiveActivityToken } from '../core/liveActivity.ts';
+import type { createPushService } from '../core/pushService.ts';
+
+type Push = Pick<ReturnType<typeof createPushService>, 'knowsDevice' | 'registerLiveActivity' | 'forgetLiveActivity' | 'setStartToken' | 'removeStartToken' | 'revokeLiveDevice' | 'liveStatus'>;
+
+export function registerLiveRoutes(app: express.Express, deps: {
+  push: Push;
+  /** Visit the sites now and bring the cards up to date. */
+  check: () => Promise<void>;
+  rows: () => Parameters<Push['liveStatus']>[0];
+}) {
+  const checkGate = createRateGate({ minIntervalMs: 60_000, windowMs: 60 * 60_000, maxPerWindow: 20 });
+  const post = (path: string, handler: (body: Record<string, unknown>, res: express.Response) => Promise<unknown>) =>
+    app.post(path, (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); void handler(req.body || {}, res).catch(next); });
+  const yes = (value: unknown) => value === true || value === 'true';
+  const bad = (res: express.Response) => res.status(400).json({ error: 'INVALID' });
+  const unknown = (res: express.Response) => res.status(401).json({ error: 'UNKNOWN_DEVICE' });
+
+  post('/api/live/register', async (body, res) => {
+    if (!deps.push.knowsDevice(body.key)) return unknown(res);
+    if (!validLiveActivityToken(body.token)) return bad(res);
+    await deps.push.registerLiveActivity(body.token, Number(body.since) * 1000, yes(body.english), { key: body.key, names: yes(body.names) });
+    return res.json({ registered: true });
+  });
+  // Knowing the token is the proof: it only ever stops pushes to it.
+  post('/api/live/unregister', async (body, res) => {
+    if (validLiveActivityToken(body.token)) await deps.push.forgetLiveActivity(body.token);
+    return res.json({ registered: false });
+  });
+  post('/api/live/start-register', async (body, res) => {
+    if (!deps.push.knowsDevice(body.key)) return unknown(res);
+    if (!validLiveActivityToken(body.token)) return bad(res);
+    await deps.push.setStartToken(body.key, body.token, yes(body.english), yes(body.names));
+    return res.json({ registered: true });
+  });
+  post('/api/live/start-remove', async (body, res) => {
+    if (validLiveActivityToken(body.token)) await deps.push.removeStartToken(body.token);
+    return res.json({ registered: false });
+  });
+  post('/api/live/revoke', async (body, res) => {
+    await deps.push.revokeLiveDevice(body.key);
+    return res.json({ revoked: true });
+  });
+  // «افحص الآن» on the card: a read of the sites, at most once a minute.
+  post('/api/live/check', async (body, res) => {
+    if (!deps.push.knowsDevice(body.key)) return unknown(res);
+    const wait = checkGate.take(Date.now());
+    if (wait > 0) return res.status(429).set('Retry-After', String(Math.ceil(wait / 1000))).json({ error: 'WAIT' });
+    await deps.check();
+    return res.json(deps.push.liveStatus(deps.rows()));
+  });
+  post('/api/live/status', async (body, res) => {
+    if (!deps.push.knowsDevice(body.key)) return unknown(res);
+    return res.json(deps.push.liveStatus(deps.rows()));
+  });
+}

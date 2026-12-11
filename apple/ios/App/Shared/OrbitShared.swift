@@ -207,9 +207,10 @@ enum OrbitPalette {
 
 // MARK: - Live Activity: «برنامج متوقف» (an open incident)
 //
-// Started by the app, from the reading it already holds, only while at least one program is down. Counts only: no program
-// name, no link, no account. Updated and ended by the app, and also by the server's watch runs through the activity's own push
-// token (APNs `liveactivity`), so the card stays true while the app sleeps. Shared by the app and the widget extension.
+// Started by the app from the reading it already holds, or by the server (push-to-start, iOS 17.2+) when it first sees a
+// program down. Counts and times; the one program's own name only when exactly one is down, only in the unlocked Dynamic
+// Island, and never under a Focus that hides names. No link, no account. Updated and ended by the app and by the server's
+// runs through the activity's own push token. Shared by the app and the widget extension. See apple/LIVE_ACTIVITY.md.
 
 struct OrbitIncidentState: Codable, Hashable {
     /// Programs down now, programs that are slow to appear, programs working, programs that can be verified.
@@ -222,6 +223,14 @@ struct OrbitIncidentState: Codable, Hashable {
     var english: Bool
     /// The last reading shows nothing down: shown for a few minutes, then the activity ends.
     var recovered: Bool
+    /// Times a program went down today (the server counts them).
+    var today: Int? = nil
+    /// Minutes from the first sighting to the recovery.
+    var minutes: Int? = nil
+    /// The one program that is down.
+    var name: String? = nil
+    /// When the sites were last visited for this card («افحص الآن» or the server's wake-up).
+    var checked: Date? = nil
 }
 
 enum OrbitLivePhrase {
@@ -238,6 +247,40 @@ enum OrbitLivePhrase {
     }
     static func detail(working: Int, total: Int, english: Bool) -> String {
         english ? "\(working) of \(total) working" : "\(working) من \(total) تعمل"
+    }
+    /// «توقف 14 دقيقة» on the recovered card.
+    static func downFor(minutes: Int, english: Bool) -> String {
+        if english { return minutes < 60 ? "Down for \(minutes) min" : "Down for \(minutes / 60) h \(minutes % 60) min" }
+        if minutes >= 60 { return "توقف \(minutes / 60) س و\(minutes % 60) د" }
+        switch minutes {
+        case 1: return "توقف دقيقة"
+        case 2: return "توقف دقيقتين"
+        case 3...10: return "توقف \(minutes) دقائق"
+        default: return "توقف \(minutes) دقيقة"
+        }
+    }
+    static func today(_ n: Int, english: Bool) -> String { english ? "Outages today: \(n)" : "أعطال اليوم: \(n)" }
+    static func checked(_ at: Date, english: Bool, zone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "H:mm"
+        return english ? "Checked \(f.string(from: at))" : "فُحص \(f.string(from: at))"
+    }
+    /// The second line: the counts, then today's outages, or how long it was down.
+    static func second(_ s: OrbitIncidentState) -> String {
+        var parts = [detail(working: s.working, total: s.total, english: s.english)]
+        if s.recovered, let m = s.minutes { parts.insert(downFor(minutes: m, english: s.english), at: 0) }
+        else if let n = s.today, n > 0 { parts.append(today(n, english: s.english)) }
+        return parts.joined(separator: " · ")
+    }
+    /// The whole card as one VoiceOver sentence.
+    static func spoken(_ s: OrbitIncidentState, stale: Bool, withName: Bool) -> String {
+        LiveSentence.join([
+            s.english ? "Orbit" : "أوربت",
+            headline(bad: s.bad, recovered: s.recovered, english: s.english),
+            withName ? (s.name ?? "") : "",
+            second(s),
+            stale && !s.recovered ? (s.english ? "Old reading" : "قراءة قديمة") : "",
+        ], english: s.english)
     }
 }
 
@@ -257,7 +300,7 @@ import AppIntents
 
 /// «أخفِ»: the card's own button. Ends the card now and keeps this incident off the Lock Screen until nothing is down any more
 /// (the next incident brings a card again). Runs without opening the app (iOS runs a LiveActivityIntent in the app's process),
-/// and tells the server to forget the card's push token so nothing more is sent to it.
+/// and tells the server natively to forget the card's push token so nothing more is sent to it.
 @available(iOS 17.0, *)
 struct OrbitHideIncidentIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "أخفِ بطاقة الحادث · Hide the incident card"
@@ -266,14 +309,20 @@ struct OrbitHideIncidentIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         OrbitShared.writeLiveHidden(true)
-        let handled = await MainActor.run { () -> Bool in
-            guard let hide = OrbitIntentRouter.hideLive else { return false }
-            hide()
-            return true
-        }
-        if !handled {
-            for a in Activity<OrbitIncidentAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
-        }
+        if let hide = await MainActor.run(body: { OrbitIntentRouter.hideLive }) { await hide() }
+        else { for a in Activity<OrbitIncidentAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) } }
+        return .result()
+    }
+}
+
+/// «افحص الآن»: asks the server to visit the sites again, without opening the app; the card is then updated by push.
+@available(iOS 17.0, *)
+struct OrbitCheckNowIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "افحص الآن · Check now"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        if let check = await MainActor.run(body: { OrbitIntentRouter.checkNow }) { await check() }
         return .result()
     }
 }
@@ -287,7 +336,9 @@ import AppIntents
 enum OrbitIntentRouter {
     @MainActor static var open: ((String) -> Void)?
     /// «أخفِ» on the card: end it and have the server forget its token (set by the app).
-    @MainActor static var hideLive: (() -> Void)?
+    @MainActor static var hideLive: (() async -> Void)?
+    /// «افحص الآن» on the card (set by the app).
+    @MainActor static var checkNow: (() async -> Void)?
 }
 
 /// Control Center / Lock Screen / Action button: «المدار», the main live screen. Opens the app on it; changes nothing.

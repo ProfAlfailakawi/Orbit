@@ -44,6 +44,13 @@
 		EE092C4F745E82A717BD6EAF /* KitSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F73C8C1BD1F740595AD93E /* KitSystem.swift */; };
 		E16E730A42D06CBBAB1FA8E7 /* OrbitBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90772909D3018D65094828AC /* OrbitBriefingBuild.swift */; };
 		5A1A0E0A5C0000000000A001 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1A0E0A5C0000000000A003 /* AppShortcuts.strings */; };
+		1A5E00010000000000000002 /* OrbitLiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00010000000000000001 /* OrbitLiveController.swift */; };
+		1A5E00020000000000000002 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00020000000000000001 /* LiveKitCore.swift */; };
+		1A5E00020000000000000003 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00020000000000000001 /* LiveKitCore.swift */; };
+		1A5E00030000000000000002 /* LiveKitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00030000000000000001 /* LiveKitCoordinator.swift */; };
+		1A5E00040000000000000002 /* LiveKitOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00040000000000000001 /* LiveKitOutbox.swift */; };
+		1A5E00050000000000000002 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00050000000000000001 /* LiveKitViews.swift */; };
+		1A5E00050000000000000003 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00050000000000000001 /* LiveKitViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +119,11 @@
 		32F73C8C1BD1F740595AD93E /* KitSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitSystem.swift; sourceTree = "<group>"; };
 		90772909D3018D65094828AC /* OrbitBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitBriefingBuild.swift; sourceTree = "<group>"; };
 		5A1A0E0A5C0000000000A002 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		1A5E00010000000000000001 /* OrbitLiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitLiveController.swift; sourceTree = "<group>"; };
+		1A5E00020000000000000001 /* LiveKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCore.swift; path = ../../LiveActivityKit/Sources/LiveKitCore.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00030000000000000001 /* LiveKitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCoordinator.swift; path = ../../LiveActivityKit/Sources/LiveKitCoordinator.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00040000000000000001 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitOutbox.swift; path = ../../LiveActivityKit/Sources/LiveKitOutbox.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00050000000000000001 /* LiveKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitViews.swift; path = ../../LiveActivityKit/Sources/LiveKitViews.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -221,6 +233,7 @@
 			children = (
 				1E22AEDB55AB812C457E8E27 /* Logic */,
 				A716991783E66FA0D9665DA4 /* OrbitNative.swift */,
+				1A5E00010000000000000001 /* OrbitLiveController.swift */,
 				40FAC60555A222A6BDB0163B /* OrbitUI.swift */,
 				D0E51C7A2F0A1B3C4D5E6F70 /* OrbitDesign.swift */,
 				F59C69F198CA4A81147BE4AD /* OrbitScreen.swift */,
@@ -249,6 +262,10 @@
 			isa = PBXGroup;
 			children = (
 				6D9079B369403EC17242CB10 /* OrbitShared.swift */,
+				1A5E00050000000000000001 /* LiveKitViews.swift */,
+				1A5E00040000000000000001 /* LiveKitOutbox.swift */,
+				1A5E00030000000000000001 /* LiveKitCoordinator.swift */,
+				1A5E00020000000000000001 /* LiveKitCore.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -366,6 +383,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				64E245E7801187BE004EA8BF /* OrbitWidgets.swift in Sources */,
+				1A5E00050000000000000003 /* LiveKitViews.swift in Sources */,
+				1A5E00020000000000000003 /* LiveKitCore.swift in Sources */,
 				BC0F953C07D11F6C6AA0DC24 /* OrbitShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -391,6 +410,11 @@
 				84DA826C63D423C25A7F3167 /* KitTheme.swift in Sources */,
 				3FF94ACCF34132105FF0F1E2 /* OrbitModels.swift in Sources */,
 				E614E5B6046027E1C6079BF1 /* OrbitNative.swift in Sources */,
+				1A5E00050000000000000002 /* LiveKitViews.swift in Sources */,
+				1A5E00040000000000000002 /* LiveKitOutbox.swift in Sources */,
+				1A5E00030000000000000002 /* LiveKitCoordinator.swift in Sources */,
+				1A5E00020000000000000002 /* LiveKitCore.swift in Sources */,
+				1A5E00010000000000000002 /* OrbitLiveController.swift in Sources */,
 				2541A1A23B9CBE83740F5E19 /* OrbitUI.swift in Sources */,
 				D0E51C7A2F0A1B3C4D5E6F71 /* OrbitDesign.swift in Sources */,
 				29C76F20176A9E4F40322F20 /* OrbitScreen.swift in Sources */,
@@ -557,7 +581,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -565,7 +589,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
+				MARKETING_VERSION = 1.0.5;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -583,7 +607,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -591,7 +615,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
+				MARKETING_VERSION = 1.0.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
@@ -609,7 +633,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = OrbitWidgets/OrbitWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OrbitWidgets/Info.plist;
@@ -619,7 +643,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
+				MARKETING_VERSION = 1.0.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -636,7 +660,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = OrbitWidgets/OrbitWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = OrbitWidgets/Info.plist;
@@ -646,7 +670,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.4;
+				MARKETING_VERSION = 1.0.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

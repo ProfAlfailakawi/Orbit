@@ -151,7 +151,7 @@ export function clearNativeData(checked = true) { publishNativeData(buildNativeG
 const ID = '[A-Za-z0-9_.:-]{1,80}';
 const ALLOWED: Record<string, RegExp[]> = {
   GET: [/^\/api\/logos$/, /^\/api\/weekly-report$/],
-  POST: [/^\/api\/explain$/, /^\/api\/push\/live-activity$/, /^\/api\/push\/live-activity-end$/],
+  POST: [/^\/api\/explain$/, /^\/api\/push\/live-activity$/, /^\/api\/push\/live-activity-end$/, /^\/api\/push\/live-device$/],
 };
 
 /** هل يحقّ لشاشة أصلية أن تطلب هذا؟ (مسار نسبي إلى /api فقط، بلا مضيف ولا مسارات التفافية، والاستعلام لا يغيّر المسار.) */

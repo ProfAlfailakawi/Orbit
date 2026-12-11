@@ -76,10 +76,21 @@ enum OrbitLive {
     enum Decision: Equatable { case none, start, update, recover, end }
 
     /// The incident this reading shows, or nil. Only a real, loaded reading of a real account that has a program down.
-    static func incident(from d: OData, since: Date, now: Date = Date()) -> OrbitIncidentState? {
+    static func incident(from d: OData, since: Date, now: Date = Date(), hideNames: Bool = false) -> OrbitIncidentState? {
         guard d.loaded, d.stateError == nil, !d.demo, d.count(.bad) > 0 else { return nil }
+        let down = d.rows.filter { $0.tone == .bad }
         return OrbitIncidentState(bad: d.count(.bad), warn: d.count(.warn), working: d.working, total: d.verifiable.count,
-                                  since: since, english: d.english, recovered: false)
+                                  since: since, english: d.english, recovered: false,
+                                  name: !hideNames && down.count == 1 ? String(down[0].name.prefix(60)) : nil)
+    }
+
+    /// The card after everything came back: how long it was down, from the first sighting.
+    static func recovered(from d: OData, after last: OrbitIncidentState, now: Date = Date()) -> OrbitIncidentState {
+        var s = last
+        s.bad = 0; s.warn = d.count(.warn); s.working = d.working; s.total = d.verifiable.count; s.recovered = true
+        s.name = nil
+        s.minutes = max(1, Int((now.timeIntervalSince(last.since) / 60).rounded()))
+        return s
     }
 
     /// `usable` is whether the reading can be trusted at all (loaded, no error, not the demo): an unusable reading changes nothing,

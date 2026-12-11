@@ -17,15 +17,15 @@ test('counts match the app: local programs are not verifiable', () => {
 
 test('content state is the app OrbitIncidentState: since in seconds since 2001, counts only', () => {
   const since = Date.UTC(2026, 11, 9, 8, 0, 0);
-  const state = incidentContentState({ bad: 2, warn: 1, working: 5, total: 8 }, since, false, false);
+  const state = incidentContentState({ counts: { bad: 2, warn: 1, working: 5, total: 8 }, since, english: false, recovered: false });
   assert.deepEqual(Object.keys(state).sort(), ['bad', 'english', 'recovered', 'since', 'total', 'warn', 'working']);
   assert.equal(state.since, since / 1000 - 978_307_200);
-  const recovered = incidentContentState({ bad: 0, warn: 1, working: 7, total: 8 }, since, true, true);
+  const recovered = incidentContentState({ counts: { bad: 0, warn: 1, working: 7, total: 8 }, since, english: true, recovered: true });
   assert.equal(recovered.recovered, true);
   assert.equal(recovered.bad, 0);
 });
 
-test('payload is silent and carries the event', () => {
+test('a payload without an alert is silent and carries the event', () => {
   const update = JSON.parse(liveActivityPayload('update', { bad: 1 }, 1000));
   assert.equal(update.aps.event, 'update');
   assert.equal(update.aps['stale-date'], 1000 + 1800);
@@ -65,14 +65,14 @@ test('a registered card is updated only when the counts change, then ended and f
   await push.registerLiveActivity(token, now.t - 60_000, false);
   assert.equal(push.liveActivityCount(), 1);
 
-  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'ok')), { updated: 1, ended: 0 });
+  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'ok')), { updated: 1, ended: 0, started: 0 });
   assert.equal(calls.at(-1)!.payload.aps['content-state'].bad, 1);
   // Same reading again: nothing is sent.
-  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'ok')), { updated: 0, ended: 0 });
+  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'ok')), { updated: 0, ended: 0, started: 0 });
   assert.equal(calls.length, 1);
-  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'bad')), { updated: 1, ended: 0 });
+  assert.deepEqual(await push.pushLiveActivities(rows('bad', 'bad')), { updated: 1, ended: 0, started: 0 });
   // Nothing down: the card ends with «recovered» and the token is forgotten.
-  assert.deepEqual(await push.pushLiveActivities(rows('ok', 'ok')), { updated: 0, ended: 1 });
+  assert.deepEqual(await push.pushLiveActivities(rows('ok', 'ok')), { updated: 0, ended: 1, started: 0 });
   assert.equal(calls.at(-1)!.payload.aps.event, 'end');
   assert.equal(calls.at(-1)!.payload.aps['content-state'].recovered, true);
   assert.equal(push.liveActivityCount(), 0);

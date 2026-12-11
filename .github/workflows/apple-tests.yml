@@ -1,0 +1,28 @@
+name: Apple native tests
+
+# The Swift tests of the app's logic, the Live Activity contract with the server, and the shared kit. Public repository:
+# standard macOS runners are free.
+on:
+  pull_request:
+    paths: ['apple/**', 'src/core/liveActivity.ts', '.github/workflows/apple-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shared Live Activity kit is unchanged
+        run: node apple/LiveActivityKit/verify.mjs
+      - name: App logic and contract
+        run: swift test --package-path apple/NativeTests
+      - name: Shared kit
+        run: swift test --package-path apple/LiveActivityKit
