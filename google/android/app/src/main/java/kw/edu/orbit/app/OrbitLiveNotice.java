@@ -21,7 +21,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import org.json.JSONObject;
 
 /**
@@ -48,7 +47,12 @@ final class OrbitLiveNotice {
 
     private static synchronized JSONObject load(Context context) {
         try {
-            return new JSONObject(new String(Files.readAllBytes(file(context).toPath()), StandardCharsets.UTF_8));
+            try (java.io.FileInputStream in = new java.io.FileInputStream(file(context))) {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[2048];
+                for (int n; (n = in.read(buffer)) > 0; ) bytes.write(buffer, 0, n);
+                return new JSONObject(bytes.toString("UTF-8"));
+            }
         } catch (Exception absent) {
             return new JSONObject();
         }
@@ -56,7 +60,9 @@ final class OrbitLiveNotice {
 
     private static synchronized void store(Context context, JSONObject value) {
         try {
-            Files.write(file(context).toPath(), value.toString().getBytes(StandardCharsets.UTF_8));
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file(context))) {
+                out.write(value.toString().getBytes(StandardCharsets.UTF_8));
+            }
         } catch (Exception error) {
             Log.w(TAG, "state not saved: " + error);
         }

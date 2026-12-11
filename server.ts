@@ -18,7 +18,7 @@ import { validApnsToken } from './src/core/apns.ts';
 import { computeAlertChanges, type PushMessage } from './src/core/alerts.ts';
 import { validLiveActivityToken } from './src/core/liveActivity.ts';
 import { registerLiveRoutes } from './src/server/liveRoutes.ts';
-import { createHeartbeatBooker, heartbeatConfig, triggerClaimsAllowed } from './src/server/liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
 import { createRateGate } from './src/core/rateGate.ts';
 import { applyCert, certDue } from './src/core/certs.ts';
 import { readCertificate } from './src/core/tlsExpiry.ts';
@@ -747,7 +747,7 @@ async function startServer() {
       if (changed) {
         broadcastRealtimeUpdate('SENSOR');
         // Answered after the alerts are out: Cloud Run gives the instance CPU only while a request is open.
-        void persistenceQueue.then(() => notifyChanges()).catch(() => {}).then(() => { res.status(204).end(); });
+        void withinMs(persistenceQueue.then(() => notifyChanges()), 8000).then(() => { res.status(204).end(); });
         return;
       }
     }
@@ -1321,6 +1321,7 @@ async function startServer() {
     await notifyChanges(only ? { heartbeat: true } : { checked: true });
   }
 
+  const runHeartbeat = createHeartbeatRun({ needs: () => pushService.needsHeartbeat(), down: () => pushService.downNow(), recheck: only => recheckSites(only), book: bookHeartbeat });
   // Booked by Cloud Tasks while a card is up for an open incident; only the trigger account may call it.
   app.post('/internal/live/heartbeat', asyncRoute(async (req, res) => {
     const token = /^Bearer (\S+)$/.exec(req.get('authorization') || '')?.[1];
@@ -1330,7 +1331,7 @@ async function startServer() {
       const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience: heartbeat.audience });
       if (!triggerClaimsAllowed(ticket.getPayload(), heartbeat.serviceAccount, heartbeat.audience)) return res.status(403).end();
     } catch { return res.status(401).end(); }
-    if (pushService.needsHeartbeat()) await recheckSites(pushService.downNow());
+    await runHeartbeat();
     return res.status(204).end();
   }));
 

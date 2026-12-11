@@ -326,10 +326,7 @@ struct OrbitIncidentLiveActivity: Widget {
                             Text(OrbitLivePhrase.headline(bad: s.bad, recovered: s.recovered, english: s.english))
                                 .font(.headline).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                                 .contentTransition(.numericText())
-                            if let name {
-                                Text(verbatim: name).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(look.tone))
-                                    .lineLimit(1).privacySensitive()
-                            }
+                            if let name { OrbitIslandName(name: name, tone: OrbitPalette.tone(look.tone)) }
                         }
                     }
                     .liveDirection(english: s.english)
@@ -362,6 +359,20 @@ struct OrbitIncidentLiveActivity: Widget {
             .widgetURL(OrbitLink.url("roster"))
         }
         .liveSmallFamily()
+    }
+}
+
+/// The one program's name, in the expanded island only: nothing on a dimmed (Always-On) or redacted (Lock Screen, Watch) surface.
+@available(iOS 16.1, *)
+struct OrbitIslandName: View {
+    let name: String
+    let tone: Color
+    @Environment(\.isLuminanceReduced) private var dim
+    @Environment(\.redactionReasons) private var redaction
+    var body: some View {
+        if !dim && redaction.isEmpty {
+            Text(verbatim: name).font(.caption.weight(.semibold)).foregroundStyle(tone).lineLimit(1).privacySensitive()
+        }
     }
 }
 

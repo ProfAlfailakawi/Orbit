@@ -7,7 +7,7 @@ import express from 'express';
 import { createPushService } from '../core/pushService.ts';
 import { classifyApnsAnswer } from '../core/apns.ts';
 import { incidentContentState, liveActivityPayload, liveAlert, observeIncident, outagesToday, LIVE_REFRESH_AFTER_MS, type LiveRow } from '../core/liveActivity.ts';
-import { createHeartbeatBooker, heartbeatConfig, triggerClaimsAllowed, HEARTBEAT_EVERY_MS } from './liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs, HEARTBEAT_EVERY_MS } from './liveTrigger.ts';
 import { registerLiveRoutes } from './liveRoutes.ts';
 
 const CARD = 'ab'.repeat(40), START = 'cd'.repeat(40), NEXT = 'ef'.repeat(40);
@@ -174,6 +174,61 @@ test('only the trigger account on this service may wake it; one task per quarter
   clock.t += HEARTBEAT_EVERY_MS;
   await book();
   assert.equal(tasks.length, 2);
+});
+
+test('a key idle for 90 days stops working; use keeps it alive, written at most hourly', async () => {
+  const { push, now } = service();
+  await push.load();
+  const key = await push.createLiveDevice();
+  now.t += 40 * 86_400_000;
+  assert.equal(await push.useDevice(key), true);
+  now.t += 40 * 86_400_000; // 80 days after creation but 40 after the last use
+  assert.equal(await push.useDevice(key), true);
+  now.t += 91 * 86_400_000;
+  assert.equal(push.knowsDevice(key), false);
+  assert.equal(await push.useDevice(key), false);
+  assert.equal(await push.setStartToken(key, START, false, true), false);
+});
+
+test('the routes are rate limited per key and for the whole service', async () => {
+  const { push } = service();
+  await push.load();
+  const key = await push.createLiveDevice();
+  const app = express();
+  app.use(express.json());
+  registerLiveRoutes(app, { push, check: async () => undefined, rows: () => [row('a', 'ok')] });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const post = (p: string, body: unknown) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const codes: number[] = [];
+    for (let i = 0; i < 8; i++) codes.push((await post('/api/live/status', { key })).status);
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]);
+    assert.equal((await post('/api/live/revoke', { key: 'e'.repeat(64) })).status, 200, 'another caller is not slowed by it');
+  } finally { server.close(); }
+});
+
+test('the heartbeat books the next wake-up even when the re-check fails, and not when no card is followed', async () => {
+  const calls: string[] = [];
+  const make = (needs: boolean, fail: boolean) => createHeartbeatRun({
+    needs: () => needs, down: () => ['a'],
+    recheck: async only => { calls.push('recheck:' + only.join()); if (fail) throw new Error('boom'); },
+    book: async () => { calls.push('book'); },
+  });
+  await make(true, true)();
+  assert.deepEqual(calls.splice(0), ['recheck:a', 'book']);
+  await make(true, false)();
+  assert.deepEqual(calls.splice(0), ['recheck:a', 'book']);
+  await make(false, false)();
+  assert.deepEqual(calls, []);
+});
+
+test('an answer to a beacon waits for the push no longer than the limit', async () => {
+  const t0 = Date.now();
+  await withinMs(new Promise(() => undefined), 50);
+  assert.ok(Date.now() - t0 < 1000);
+  await withinMs(Promise.reject(new Error('x')), 50);
 });
 
 /** The one file both languages read: the server writes it here, the Swift tests decode it into OrbitIncidentState. */

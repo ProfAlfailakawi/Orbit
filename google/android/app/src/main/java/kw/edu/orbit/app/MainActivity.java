@@ -44,12 +44,17 @@ public class MainActivity extends BridgeActivity {
      * the iPhone app makes). The page is not changed. Answers are parked in a window variable and read back, because
      * evaluateJavascript does not wait for a promise.
      */
+    private boolean noticeAsking;
+
     private void refreshIncidentNotice(boolean onScreen) {
+        // One round at a time: quick resumes must not ask for several device keys.
+        if (noticeAsking) return;
+        noticeAsking = true;
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
-        if (webView == null) return;
+        if (webView == null) { noticeAsking = false; return; }
         String url = webView.getUrl();
         // Only Orbit's own page answers for who is signed in.
-        if (url == null || !APP_LINK_HOST.equalsIgnoreCase(Uri.parse(url).getHost())) return;
+        if (url == null || !APP_LINK_HOST.equalsIgnoreCase(Uri.parse(url).getHost())) { noticeAsking = false; return; }
         android.content.Context app = getApplicationContext();
         boolean haveKey = OrbitLiveNotice.hasKey(app);
         webView.evaluateJavascript("(function(){try{var s=window.sessionStorage;var demo=/^demo_[0-9a-f]{64}$/.test(String(s.getItem('orbit.demo.session')||''));"
@@ -61,6 +66,7 @@ public class MainActivity extends BridgeActivity {
                "return fetch('/api/push/live-device',{method:'POST',headers:h,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(k){window.__orbitLive=(en?'in-en ':'in-ar ')+(k&&k.key||'')})")
             + "}).catch(function(){window.__orbitLive='unknown'})}catch(e){window.__orbitLive='unknown'}})()", null);
         webView.postDelayed(() -> webView.evaluateJavascript("(function(){var v=window.__orbitLive||'';delete window.__orbitLive;return v})()", (value) -> {
+            noticeAsking = false;
             String answer = value == null ? "" : value.replace("\"", "");
             if (answer.equals("out") || answer.equals("demo")) {
                 if (answer.equals("out")) OrbitLiveNotice.signOut(app);

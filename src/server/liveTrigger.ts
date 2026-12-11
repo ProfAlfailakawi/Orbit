@@ -56,3 +56,26 @@ export function createHeartbeatBooker(config: HeartbeatConfig | null, accessToke
     }
   };
 }
+
+/**
+ * The body of POST /internal/live/heartbeat after the caller is verified. A failed re-check must not end the chain: the next
+ * wake-up is booked either way while a card is still followed.
+ */
+export function createHeartbeatRun(deps: { needs: () => boolean; down: () => string[]; recheck: (only: string[]) => Promise<void>; book: () => Promise<void> }) {
+  return async function run(): Promise<void> {
+    if (!deps.needs()) return;
+    try {
+      await deps.recheck(deps.down());
+    } catch (error) {
+      console.warn('ORBIT live heartbeat re-check failed:', error instanceof Error ? error.message : 'unknown');
+    }
+    try { if (deps.needs()) await deps.book(); } catch { /* the booker logs its own failures */ }
+  };
+}
+
+/** Wait for a promise, but never longer than ms: the answer to a beacon must not hang on a slow push. */
+export async function withinMs<T>(work: Promise<T>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { await Promise.race([work.then(() => undefined, () => undefined), new Promise<void>(r => { timer = setTimeout(r, ms); })]); }
+  finally { if (timer) clearTimeout(timer); }
+}

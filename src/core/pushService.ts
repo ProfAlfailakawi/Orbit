@@ -158,7 +158,9 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   // ── Live Activity («برنامج متوقف» on the iPhone Lock Screen): card tokens, and the devices that may start one remotely ──
 
   const keyHash = (key: string) => createHash('sha256').update(key).digest('hex');
-  const findDevice = (key: unknown) => (validDeviceKey(key) ? (state.liveDevices || []).find(d => d.hash === keyHash(key)) : undefined);
+  /** A key unused for 90 days is no key. */
+  const findDevice = (key: unknown) => (validDeviceKey(key)
+    ? (state.liveDevices || []).find(d => d.hash === keyHash(key) && clock() - d.usedAt < LIVE_DEVICE_MAX_IDLE_MS) : undefined);
 
   /** A signed-in iPhone gets a key of its own: it covers its Live Activity only (register, start, check, forget), never the data. */
   async function createLiveDevice(): Promise<string> {
@@ -170,6 +172,13 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     return key;
   }
   const knowsDevice = (key: unknown) => Boolean(findDevice(key));
+  /** An authenticated live call: the key stays alive while it is used (written at most once an hour). */
+  async function useDevice(key: unknown): Promise<boolean> {
+    const device = findDevice(key);
+    if (!device) return false;
+    if (clock() - device.usedAt >= 60 * 60_000) { device.usedAt = clock(); await save(); }
+    return true;
+  }
 
   /** Sign-out on the phone: its key, its start token and its cards are forgotten. */
   async function revokeLiveDevice(key: unknown): Promise<void> {
@@ -329,5 +338,5 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
     registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
-    createLiveDevice, knowsDevice, revokeLiveDevice, setStartToken, removeStartToken, needsHeartbeat, downNow, liveStatus };
+    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }
