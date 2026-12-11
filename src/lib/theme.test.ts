@@ -45,7 +45,7 @@ test('appearance: the choice is visible on sign-in and in the dashboard, and rea
   const app = read('src/App.tsx');
   assert.match(app, /<ThemeSegmented /);
   assert.match(app, /<ThemeMenu /);
-  assert.equal((app.match(/publishNativeNav\(\{[^)]*themePref/g) || []).length, 3, 'every publish carries themePref');
+  assert.equal((app.match(/publishNativeNav\(\{[^)]*themePref/g) || []).length, 4, 'every publish carries themePref');
   assert.ok(!/publishNativeNav\(null\)/.test(app));
   const control = read('src/components/ThemeControl.tsx');
   assert.ok(control.includes('المظهر'));

@@ -325,8 +325,12 @@ final class ShellModel: ObservableObject {
         if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
         else if id == ShellScript.searchID { openSearch() }
         else { run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
+        DuoTabLoading.shared.track(bridge.webView)
     }
-    func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
+    func openSearch() {
+        run("window.__nativeShell && window.__nativeShell.search()")
+        DuoTabLoading.shared.track(bridge.webView)
+    }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
@@ -465,6 +469,9 @@ enum ShellScript {
       };
       function start() {
         ensureStyle();
+        // This shell offers «افحص الآن» and «إضافة برنامج» natively beside the page in the split view (sidebar toolbar or
+        // title bar): on iPhone Duo the page may then drop its own top bar (src/app.css, duo rules v1).
+        root.setAttribute('data-duo-tools', '1');
         place('__PLACEMENT__');
         window.addEventListener('native-nav', schedule);
         window.addEventListener('native-data', dataPing);
@@ -684,6 +691,7 @@ struct ShellRoot: View {
                     TabsShell(model: model)
                 }
             }
+            .duoTabLoading()
             if curtain {
                 LaunchCurtain()
                     .transition(.asymmetric(insertion: .identity,
@@ -699,6 +707,7 @@ struct ShellRoot: View {
         .kitHandoff(destination: handoffDestination, title: model.label(for: model.active ?? "orbit"), webURL: OrbitConfig.baseURL)
         .environment(\.layoutDirection, native.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, OrbitLocale.locale(english: native.english))
+        .duoTypeCap()
     }
 
     private var handoffDestination: String? {
@@ -892,48 +901,27 @@ struct ShellRow: View {
     }
 }
 
-/// Brings the sidebar back when it has slid away. Glass, like the system chrome.
-struct SidebarButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: { selectionHaptic(); action() }) {
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 48, height: 48)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color("ShellAccent"))
-        .modifier(GlassCircle())
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityLabel("القائمة")
-        .accessibilityHint("يُظهر الشريط الجانبي بكل الصفحات")
-    }
-}
-
-private struct GlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            content.background(.regularMaterial, in: Circle())
-        }
-    }
-}
-
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
     @ObservedObject private var native = OrbitNative.shared
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var hingeSidebarWidth: CGFloat?
-    @State private var width: CGFloat = 0
+    @State private var size: CGSize = .zero
 
     /// Too narrow for the sidebar and the page side by side (an iPad in portrait, a narrow
     /// Stage Manager window): the sidebar slides over the page, so it gives the page back once
-    /// a destination is chosen. A hinge always keeps both columns. 900: an 11" iPad in portrait
-    /// (834) slides the sidebar over; an iPhone Duo opened flat (951) keeps both columns.
-    private var overlaysPage: Bool { Self.overlays(width: width, hinge: hingeSidebarWidth) }
-    private static func overlays(width: CGFloat, hinge: CGFloat?) -> Bool { width > 0 && width < 900 && hinge == nil }
+    /// a destination is chosen. A half-open hinge always keeps both columns. 900: an 11" iPad in
+    /// portrait (834) slides the sidebar over. iPhone Duo opened flat in landscape also gives the
+    /// page the whole screen: the page is its own two pages around the fold (list and detail).
+    private var overlaysPage: Bool { Self.overlays(size: size, hinge: hingeSidebarWidth) }
+    private static func overlays(size: CGSize, hinge: CGFloat?) -> Bool {
+        size.width > 0 && hinge == nil && (size.width < 900 || isDuoWide(size))
+    }
+    /// A phone with a regular width that is also tall enough is the Duo's inner screen on its side.
+    private static func isDuoWide(_ size: CGSize) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && size.width > size.height && size.height >= 480
+    }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
@@ -952,46 +940,42 @@ struct SplitShell: View {
             }
             .navigationTitle(model.brandName)
             .toolbar {
-                if model.canSearch {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { model.openSearch() } label: { Image(systemName: "magnifyingglass") }
-                            .accessibilityLabel(model.say("بحث سريع", "Quick search"))
-                    }
-                }
+                // The page drops its own top bar on iPhone Duo: its two everyday actions (and search, when offered) live here.
+                ToolbarItemGroup(placement: .primaryAction) { OrbitWebRailButtons() }
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: hingeSidebarWidth ?? 280, max: max(340, hingeSidebarWidth ?? 0))
         } detail: {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
-            // stops at it rather than run underneath.
-            OrbitContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: .vertical)
-                .overlay(alignment: .bottom) {
-                    // Only over the web page: a native screen has its own navigation bar, with the system's sidebar button
-                    // (a lifted web twin has none, so the button stays for it, also on an iPad held upright).
-                    if visibility == .detailOnly && !native.showsNative(for: model.active) {
-                        SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
-                            .padding(16)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
+            // stops at it rather than run underneath. Duo flat with the sidebar away: the page takes the
+            // whole screen and keeps clear of the clock column itself, so its spine lands on the fold.
+            OrbitContent(model: model, id: model.active ?? "", placement: .split,
+                         ignoredEdges: Self.isDuoWide(size) && visibility == .detailOnly ? .all : .vertical)
+                // Only over the web page: a native screen has its own navigation bar, with the system's sidebar button.
+                .duoMenuBar(shown: visibility == .detailOnly && !native.showsNative(for: model.active),
+                            title: model.label(for: model.active ?? "orbit"),
+                            open: { selectionHaptic(); withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } },
+                            trailing: { OrbitWebRailButtons() })
         }
         .navigationSplitViewStyle(.balanced)
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
         .background(GeometryReader { g in
             Color.clear
                 .onAppear {
-                    width = g.size.width
+                    size = g.size
                     if overlaysPage { visibility = .detailOnly }
                     // A split view ignores a visibility set before its first layout: say it again once laid out.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                         if overlaysPage { visibility = .detailOnly }
                     }
                 }
-                .onChange(of: g.size.width) { w in
-                    width = w
-                    visibility = Self.overlays(width: w, hinge: hingeSidebarWidth) ? .detailOnly : .all
+                .onChange(of: g.size) { new in
+                    // Only a real width change moves the sidebar (a keyboard changes the height alone).
+                    let widthChanged = new.width != size.width
+                    size = new
+                    if widthChanged { visibility = Self.overlays(size: new, hinge: hingeSidebarWidth) ? .detailOnly : .all }
                 }
                 .onChange(of: hingeSidebarWidth) { h in
-                    visibility = Self.overlays(width: g.size.width, hinge: h) ? .detailOnly : .all
+                    visibility = Self.overlays(size: g.size, hinge: h) ? .detailOnly : .all
                 }
         })
         .onReceive(model.$request) { r in
@@ -1021,17 +1005,25 @@ struct HingeReader: UIViewRepresentable {
     final class Probe: UIView {
         let report: (CGFloat?) -> Void
         private var lastValue: CGFloat?? = .none
+        /// The hinge splits the columns only while half open (book posture); flat, the page owns the screen.
+        private var partiallyOpen = false
         init(report: @escaping (CGFloat?) -> Void) {
             self.report = report
             super.init(frame: .zero)
             isUserInteractionEnabled = false
+            if #available(iOS 27.1, *) {
+                addInteraction(UIHingeInteraction { [weak self] _, update in
+                    self?.partiallyOpen = update.hinge?.status == .partiallyOpen
+                    self?.setNeedsLayout()
+                })
+            }
         }
         required init?(coder: NSCoder) { fatalError() }
 
         override func layoutSubviews() {
             super.layoutSubviews()
             var width: CGFloat?
-            if #available(iOS 27.1, *) {
+            if #available(iOS 27.1, *), partiallyOpen {
                 let bounds: CGRect = self.bounds
                 var best: CGRect?
                 for region in reservedRegions(kind: .division) where region.isActive {
