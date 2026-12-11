@@ -30,6 +30,7 @@ import { applyServerErrors, createCloudLogReader, LOG_WINDOW_MS, parseLogSources
 import { applyProbe, splitProbe } from './src/core/sensorChannel.ts';
 import { buildWeeklyDigest, logProblems } from './src/core/weeklyReport.ts';
 import { buildRows } from './src/core/fleetStatus.ts';
+import { plainStatus } from './src/core/plainError.ts';
 import { createCoalescedWriter } from './src/core/persistQueue.ts';
 import { visitSite, type VisitDeps } from './src/core/visitor.ts';
 import { safeGet } from './src/core/safeFetch.ts';
@@ -880,7 +881,7 @@ async function startServer() {
       // Nothing is broken: the row is only asking for the monitoring to be completed.
       const gap = buildRows(platforms, incidents, events).find(r => r.platform.id === platform.id)?.text;
       return res.json(gap && gap !== 'يعمل' && gap !== 'برنامج محلي'
-        ? { mode: 'rules', urgency: 'يمكن تأجيلها', meaning: `لا شيء معطل، لكن أوربت لا يستطيع التأكد من سلامة هذا البرنامج بعد (${gap}).`, action: 'اضغط «تحديث»، ثم أضف رابط الموقع أو توكن GitHub إن بقيت الرسالة.' }
+        ? { mode: 'rules', urgency: 'يمكن تأجيلها', meaning: `لا شيء معطل، لكن أوربت لا يستطيع التأكد من سلامة هذا البرنامج بعد (${plainStatus(gap).plain}).`, action: 'اضغط «تحديث»، ثم أضف رابط الموقع أو توكن GitHub إن بقيت الرسالة.' }
         : { mode: 'rules', urgency: 'يمكن تأجيلها', meaning: 'لا توجد مشاكل ولا تحذيرات الآن.', action: 'لا شيء مطلوب.' });
     }
     const apiKey = process.env.GEMINI_API_KEY;

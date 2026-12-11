@@ -282,9 +282,12 @@ struct ProgramSheet: View {
     }
 
     private func stateCard(_ row: ORow) -> some View {
-        Text(row.text).font(.body).foregroundStyle(OColor.ink(row.tone))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .kitCard()
+        VStack(alignment: .leading, spacing: 8) {
+            Text(row.text).font(.body).foregroundStyle(OColor.ink(row.tone))
+            if let raw = row.detail { ORawDetail(raw: raw) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .kitCard()
     }
 
     private func actions(_ row: ORow) -> some View {

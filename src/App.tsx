@@ -22,6 +22,8 @@ import { publishesNativeData } from './lib/native';
 import { autoRegisterNativePush, disablePush, enablePush, readPushDevices, readPushState, sendTestPush, type PushState } from './core/pushClient';
 import { devicesPhrase } from './lib/devicesPhrase';
 import { displayName } from './core/displayName';
+import { plainFailure, type Plain } from './core/plainError';
+import { ErrorDetails } from './components/ErrorDetails';
 import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
 import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
 import { withHaptics } from './lib/nativeHaptics';
@@ -58,7 +60,7 @@ export default function App() {
   // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
   const [sessionChecked, setSessionChecked] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<Plain | null>(null);
   const [platforms, setPlatforms] = useState<PlatformRecord[]>([]);
   const [events, setEvents] = useState<RadarEvent[]>([]);
   const [incidents, setIncidents] = useState<IncidentCaseFile[]>([]);
@@ -290,11 +292,11 @@ export default function App() {
     try {
       const res = await fetch('/api/demo/enter', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ code }) });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data || !rememberDemoId(data.sessionId)) { setAuthError(data?.error || 'تعذر فتح العرض التجريبي الآن.'); return; }
+      if (!res.ok || !data || !rememberDemoId(data.sessionId)) { setAuthError(plainFailure(data?.error || 'تعذر فتح العرض التجريبي الآن.', 'تعذر فتح العرض التجريبي الآن.')); return; }
       clearOrbitSessionToken();
       setIsDemo(true);
       setIsLocked(false);
-    } catch { setAuthError('تعذر الاتصال بالخادم.'); }
+    } catch (error) { setAuthError(plainFailure(error, 'تعذر الاتصال بالخادم.')); }
   };
 
   /** Both sign-ins (the code, or «الدخول بالبصمة») end here with the same session answer. */
@@ -319,11 +321,11 @@ export default function App() {
       });
       let data: { authenticated?: boolean; error?: string; sessionToken?: string } | null = null;
       try { data = JSON.parse(await res.text()); } catch { data = null; }
-      if (!data) { setAuthError('تعذر الاتصال بالخادم.'); return; }
+      if (!data) { setAuthError({ plain: 'تعذر الاتصال بالخادم.', detail: `HTTP ${res.status}` }); return; }
       if (res.ok && data.authenticated) await completeLogin(data);
-      else setAuthError(data.error || 'رمز الدخول غير صحيح.');
-    } catch {
-      setAuthError('تعذر الاتصال بالخادم.');
+      else setAuthError(plainFailure(data.error || 'رمز الدخول غير صحيح.', 'تعذر الدخول الآن.'));
+    } catch (error) {
+      setAuthError(plainFailure(error, 'تعذر الاتصال بالخادم.'));
     }
   };
 
@@ -548,7 +550,7 @@ export default function App() {
         <section className="login-intro" aria-label="عن أوربت">
           <div className="login-logo"><img src="/icon.svg" alt="" width={48} height={48} /><span>أوربت</span></div>
           <h1>كل برامجك في مدارٍ واحد.</h1>
-          <p className="login-lead">يفحصها باستمرار، وينبّهك عند أي مشكلة، ويجهّز لك نصًّا جاهزًا لتلصقه في Claude.</p>
+          <p className="login-lead">يفحصها باستمرار، وينبّهك عند أي مشكلة، ويجهّز لك نصًّا جاهزًا لتلصقه في كلود.</p>
           <div className="login-kpis" aria-hidden="true">
             <div><b>14</b><small>تعمل بسلام</small></div>
             <div><b className="is-warn">2</b><small>تحتاج انتباهك</small></div>
@@ -559,7 +561,7 @@ export default function App() {
         <form className="card login" onSubmit={handleLogin}>
           <label htmlFor="orbit-passkey-input" className="login-label"><Icon name="key" size={16} />رمز الدخول</label>
           <input id="orbit-passkey-input" type="password" autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={passkeyInput} onChange={event => setPasskeyInput(event.target.value)} />
-          {authError && <p role="alert" className="error">{authError}</p>}
+          {authError && <div role="alert" className="error">{authError.plain}<ErrorDetails detail={authError.detail} /></div>}
           <button type="submit" className="btn btn-primary">دخول</button>
           <PasskeyEntry onSuccess={data => { void completeLogin(data); }} holdAuto={passkeyInput.length > 0} />
           <ThemeSegmented pref={themePref} onChange={chooseTheme} />
