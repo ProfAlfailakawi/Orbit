@@ -21,6 +21,8 @@ final class MainViewController: CAPBridgeViewController {
         NativePrint.install(on: webView, host: self)
         NativeBridge.install(on: webView, host: self)
         ShellScript.install(on: webView)
+        DuoTextScale.attach(to: webView)
+        DuoStandProbe.attach(to: webView)
 
         view.backgroundColor = UIColor(named: "ShellBackground") ?? .systemBackground
         webView.isOpaque = false

@@ -7,6 +7,7 @@ import { plainFailure, plainStatus, type Plain } from '../core/plainError';
 import { ErrorDetails } from './ErrorDetails';
 import { buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
 import { listenForAsks } from '../native/orbitAsk';
+import { BOOK_QUERY, ProgramFacts, useKeepPlace } from './DuoBook';
 import { REWIND_HOURS, agoLabel, driftMarks, driftStart, momentText, toneAt } from '../core/rewind';
 
 export type Logos = Record<string, { src: string }>;
@@ -241,6 +242,9 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
     nameRef.current?.focus({ preventScroll: true });
   }, [addOpen]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  useKeepPlace();
+  // A new selection starts the book's detail page from its top.
+  useEffect(() => { document.querySelector('.hero')?.scrollTo?.(0, 0); }, [selectedId]);
   // The iOS app is web-first: Siri, Spotlight and widgets ask the page itself to open a program or the add form.
   // The asks wait in a mailbox until this page is mounted and acknowledges them (src/native/orbitAsk.ts).
   useEffect(() => listenForAsks(ask => {
@@ -331,7 +335,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
               <button type="button" className="detail-close" aria-label="إغلاق" onClick={() => setSelectedId(null)}><Icon name="close" size={16} /></button>
             </div>
           ) : (
-            <p className="hero-hint"><Icon name="tap" size={18} />اضغط أي قمر لترى اسمه ومشكلته</p>
+            <p className="hero-hint"><Icon name="tap" size={18} /><span>اضغط أي قمر لترى اسمه ومشكلته<span className="duo-book-only">، أو اختر برنامجاً من الصفحة المقابلة</span></span></p>
           )}
           {selected && <ErrorDetails key={"raw-" + selected.platform.id} detail={plainStatus(selected.text).detail} />}
           {selected && explained?.id === selected.platform.id && (
@@ -348,6 +352,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
               )}
             </div>
           )}
+          {selected && <ProgramFacts key={'facts-' + selected.platform.id} row={selected} />}
           {moment.when && <p className="hero-when"><Icon name="history" size={14} />{moment.when}</p>}
           <h1>{moment.headline}</h1>
           {summary.reason && <p className="reason">{moment.reasonLabel + plainStatus(summary.reason).plain}</p>}
@@ -379,7 +384,8 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
         {rows.length > 0 && (
           <Roster rows={rows} logos={logos} selectedId={selectedId} onPick={id => {
             setSelectedId(selectedId === id ? null : id);
-            if (selectedId !== id) document.querySelector('.hero')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+            // In the Duo book the detail page is already beside the list: the list stays where it was.
+            if (selectedId !== id && !(document.documentElement.dataset.device === 'duo' && window.matchMedia(BOOK_QUERY).matches)) document.querySelector('.hero')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
           }} />
         )}
 
@@ -421,7 +427,7 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
           </form>
         ) : (
           <div className="row-center">
-            <button type="button" className="btn btn-add" onClick={() => setAddOpen(true)}><Icon name="plus" />إضافة برنامج</button>
+            <button type="button" className="btn btn-add btn-add-program" onClick={() => setAddOpen(true)}><Icon name="plus" />إضافة برنامج</button>
             {!isDemo && <button type="button" className={'btn btn-add' + (weekly === 'copied' ? ' is-copied' : weekly === 'failed' ? ' is-failed' : '')} disabled={weekly === 'loading'} aria-busy={weekly === 'loading'} onClick={() => void copyWeekly()}>
                 {weekly !== 'copied' && <Icon name="calendar" />}{weekly === 'copied' ? 'نُسخ تقرير الأسبوع' : weekly === 'failed' ? 'تعذر جلب التقرير' : 'تقرير الأسبوع'}
               </button>}

@@ -210,6 +210,8 @@ motion: { tokens: "none", transition: ".2s ease", press: "transform .15s ease", 
 - **قصير عرضي** (`max-height: 480px` و`min-width: 560px`): ترويسة مضغوطة وصف واحد.
 - **الدخول ≥820×520:** الصورة بجانب النموذج (`row-reverse`).
 - **iPhone Duo:** وضع الكتاب (721–1000 × 520–960 عرضياً) صفحتان حول كعب؛ داخل التطبيق تنتقل `.bar-actions` كبسولة عمودية داكنة تحت الساعة. التفاصيل في `docs/IPHONE-DUO-ADAPTIVE-QUALITY.md` و`docs/IPHONE-DUO-FINAL-ACCEPTANCE.md`.
+- **قواعد Duo 1.0 (2026-12-11):** حين يقدّم غلاف Apple الأفعال بنفسه (الشريط الجانبي المسكّر، أو العرض المنقسم) تُخفى `.bar` وتنتقل التنبيهات والمظهر والبصمة والخروج إلى ورقة «الحساب» (`src/components/DuoViews.tsx`).
+- **«كتاب مفتوح»:** في وضع الكتاب يصير البرنامج المختار صفحة كاملة مقابل الفهرس (تلاشٍ `.18s`). **«وضع الوقفة»** (`html[data-duo-stand]`): النتيجة فوق المفصل بحرف كبير (`clamp(2rem, 7vw, 3.4rem)`) وأزرار 64px تحته.
 - `prefers-reduced-motion: reduce` يوقف كل `transition` و`animation` (`src/app.css:274`).
 - أهداف اللمس 44px (`.btn`، `.sat` بحدّ أدنى 44px، زر الإغلاق 36px بمساحة لمس ممدودة).
 
