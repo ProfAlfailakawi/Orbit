@@ -9,7 +9,7 @@ import { forgetDemoId, readDemoId, rememberDemoId } from './core/demoTransport';
 import { isReviewDemoAccessCode } from './shared/review-demo-entry';
 import { SERVER_BACK_EVENT } from './core/updatingNotice';
 import type { IncidentCaseFile, PlatformLifecycleState, PlatformRecord, RadarEvent } from './core/types';
-import { buildCopyText, buildRows, lastVerifiedAt, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
+import { buildCopyText, buildRows, lastCheckLabel, lastVerifiedAt, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
 import { tokenNotice } from './core/expiry';
 import { Dashboard, type Explanation, type Logos } from './components/Dashboard';
 import { Icon, Mark } from './components/Mark';
@@ -27,6 +27,7 @@ import { ErrorDetails } from './components/ErrorDetails';
 import { readThemePref, setThemePref, watchTheme, type ThemePref } from './lib/theme';
 import { ThemeMenu, ThemeSegmented } from './components/ThemeControl';
 import { withHaptics } from './lib/nativeHaptics';
+import { DuoAccountSheet, DuoStandBoard, pageBarIsReplaced } from './components/DuoViews';
 
 const ORBIT_BUILD_ID = import.meta.env.VITE_ORBIT_BUILD_ID || 'development';
 
@@ -82,6 +83,9 @@ export default function App() {
   const chooseTheme = (pref: ThemePref) => { setThemePref(pref); setThemePrefState(pref); };
   useEffect(() => watchTheme(setThemePrefState), []);
   const bellRef = useRef<HTMLDivElement>(null);
+  // iPhone Duo inside the Apple shell: «الحساب» is a sheet, and closing it gives the tab back to where the person was.
+  const [accountOpen, setAccountOpen] = useState(false);
+  const beforeAccountRef = useRef('orbit');
   const activeNavRef = useRef('orbit');
   const autoSyncedRef = useRef(false);
   const logosAskedRef = useRef(false);
@@ -463,14 +467,26 @@ export default function App() {
       return;
     }
     const jump = (id: string) => {
+      const duoSheet = id === 'account' && pageBarIsReplaced();
+      if (duoSheet && activeNavRef.current !== 'account') beforeAccountRef.current = activeNavRef.current;
+      if (!duoSheet) setAccountOpen(false);
       activeNavRef.current = id;
       const target = id === 'roster' ? document.querySelector('.roster') : null;
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (duoSheet) setAccountOpen(true);
+      else if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
       publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: id, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
     };
     publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref, lang: document.documentElement.lang || 'ar' }, { open: jump, account: isDemo ? () => window.scrollTo({ top: 0, behavior: 'smooth' }) : () => setPasskeyPanelOpen(true) });
   }, [isLocked, isDemo, themePref]);
+
+  const closeAccount = () => {
+    setAccountOpen(false);
+    if (activeNavRef.current !== 'account') return;
+    activeNavRef.current = beforeAccountRef.current;
+    publishNativeNav({ items: ORBIT_NATIVE_ITEMS, active: activeNavRef.current, themePref, lang: document.documentElement.lang || 'ar' });
+  };
+  useEffect(() => { if (isLocked) setAccountOpen(false); }, [isLocked]);
 
   // الشاشات الأصلية (apple/ios/App/App/Screens): لقطة قراءة تُحسب هنا بدوال الموقع نفسها، وأفعال بقائمة مغلقة. أندرويد والمتصفح لا يقرآن شيئًا.
   const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
@@ -619,6 +635,14 @@ export default function App() {
         </div>
       </header>
       {passkeyPanelOpen && !isDemo && <PasskeyPanel onClose={() => setPasskeyPanelOpen(false)} />}
+      {accountOpen && (
+        <DuoAccountSheet
+          isDemo={isDemo} pushOn={pushState === 'on'} canPush={pushState !== 'unsupported'} devices={pushDevices} testing={testingPush}
+          message={syncBanner} theme={themePref} onTheme={chooseTheme} onPush={() => void handlePush()} onTest={() => void handleTestPush()}
+          onPasskeys={() => { closeAccount(); setPasskeyPanelOpen(true); }} onLogout={() => { closeAccount(); handleLogout(); }} onClose={closeAccount}
+        />
+      )}
+      <DuoStandBoard rows={rows} summary={summary} lastCheck={lastCheckLabel(platforms)} syncing={isSyncing} onRefresh={() => void handleSync()} />
       <Dashboard
         isDemo={isDemo}
         rows={rows}
