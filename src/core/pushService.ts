@@ -2,13 +2,18 @@
  * Web Push to the owner's devices. Keys and subscriptions live in one Firestore document (or a local file in development);
  * the VAPID key pair is generated on first use, so nothing has to be configured by hand.
  */
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import webpush from 'web-push';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { AlertMemory, PushMessage } from './alerts.ts';
 import { defaultApnsEnv, sendApns, sendApnsLiveActivity, sendApnsWithFallback, type ApnsEnv, type ApnsSender, type LiveActivitySender } from './apns.ts';
 import type { ProgramRow } from './fleetStatus.ts';
-import { incidentContentState, incidentCounts, liveActivityEvent, liveActivityPayload, LIVE_TOKEN_MAX_AGE_MS, MAX_LIVE_TOKENS, type LiveActivityToken } from './liveActivity.ts';
+import {
+  incidentContentState, liveActivityEvent, liveActivityPayload, liveAlert, liveReading, observeIncident, outagesToday, validDeviceKey,
+  LIVE_DEVICE_MAX_IDLE_MS, LIVE_REFRESH_AFTER_MS, LIVE_TOKEN_MAX_AGE_MS, MAX_LIVE_DEVICES, MAX_LIVE_TOKENS,
+  type LiveActivityToken, type LiveDevice, type LiveMemory, type LiveRow,
+} from './liveActivity.ts';
 
 export interface PushSubscriptionJson { endpoint: string; keys: { p256dh: string; auth: string } }
 /** env: the APNs environment that last accepted this token (absent = the server default). */
@@ -16,7 +21,7 @@ interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv }
 export interface SendResult { sent: number; removed: number }
 /** Limit a send to one device (the welcome message goes only to the device that was just added). */
 export interface SendTarget { nativeToken?: string; endpoint?: string }
-interface Stored { vapid?: { publicKey: string; privateKey: string }; subscriptions: Array<PushSubscriptionJson & { addedAt: number }>; nativeTokens?: Array<NativeDevice>; alerts?: AlertMemory; liveActivities?: Array<LiveActivityToken> }
+interface Stored { vapid?: { publicKey: string; privateKey: string }; subscriptions: Array<PushSubscriptionJson & { addedAt: number }>; nativeTokens?: Array<NativeDevice>; alerts?: AlertMemory; liveActivities?: Array<LiveActivityToken>; liveDevices?: Array<LiveDevice>; liveMemory?: LiveMemory }
 
 const MAX_SUBSCRIPTIONS = 10;
 const SUBJECT = 'https://orbitq8.web.app';
@@ -150,19 +155,75 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     return { ...result, devices };
   }
 
-  // ── Live Activity («برنامج متوقف» on the iPhone Lock Screen): the app registers the card's own push token ──
+  // ── Live Activity («برنامج متوقف» on the iPhone Lock Screen): card tokens, and the devices that may start one remotely ──
 
-  /** The app started a card (or iOS rotated its token). since: when the app first saw the incident (ms). Idempotent. */
-  async function registerLiveActivity(token: string, since: number, english: boolean): Promise<void> {
+  const keyHash = (key: string) => createHash('sha256').update(key).digest('hex');
+  /** A key unused for 90 days is no key. */
+  const findDevice = (key: unknown) => (validDeviceKey(key)
+    ? (state.liveDevices || []).find(d => d.hash === keyHash(key) && clock() - d.usedAt < LIVE_DEVICE_MAX_IDLE_MS) : undefined);
+
+  /** A signed-in iPhone gets a key of its own: it covers its Live Activity only (register, start, check, forget), never the data. */
+  async function createLiveDevice(): Promise<string> {
+    const key = randomBytes(32).toString('hex');
     const now = clock();
-    const list = (state.liveActivities || []).filter(t => t.token !== token && now - t.addedAt < LIVE_TOKEN_MAX_AGE_MS);
-    const known = (state.liveActivities || []).find(t => t.token === token);
-    const safeSince = Number.isFinite(since) && since > 0 && since <= now + 60_000 ? since : now;
-    state.liveActivities = [{ ...known, token, since: known?.since ?? safeSince, english, addedAt: known?.addedAt ?? now }, ...list].slice(0, MAX_LIVE_TOKENS);
+    const kept = (state.liveDevices || []).filter(d => now - d.usedAt < LIVE_DEVICE_MAX_IDLE_MS).sort((a, b) => b.usedAt - a.usedAt);
+    state.liveDevices = [{ hash: keyHash(key), addedAt: now, usedAt: now }, ...kept].slice(0, MAX_LIVE_DEVICES);
+    await save();
+    return key;
+  }
+  const knowsDevice = (key: unknown) => Boolean(findDevice(key));
+  /** An authenticated live call: the key stays alive while it is used (written at most once an hour). */
+  async function useDevice(key: unknown): Promise<boolean> {
+    const device = findDevice(key);
+    if (!device) return false;
+    if (clock() - device.usedAt >= 60 * 60_000) { device.usedAt = clock(); await save(); }
+    return true;
+  }
+
+  /** Sign-out on the phone: its key, its start token and its cards are forgotten. */
+  async function revokeLiveDevice(key: unknown): Promise<void> {
+    const device = findDevice(key);
+    if (!device) return;
+    state.liveDevices = state.liveDevices!.filter(d => d.hash !== device.hash);
+    state.liveActivities = (state.liveActivities || []).filter(t => t.device !== device.hash);
     await save();
   }
 
-  /** The app ended its card itself (recovered, a quiet Focus, sign-out): nothing more is sent to it. */
+  /** The push-to-start token (iOS 17.2+), so a card can appear while the app is closed. False: the key is unknown. */
+  async function setStartToken(key: unknown, token: string, english: boolean, names: boolean): Promise<boolean> {
+    const device = findDevice(key);
+    if (!device) return false;
+    // A token belongs to one record: an older key of the same phone gives it up.
+    for (const d of state.liveDevices!) if (d !== device && d.startToken === token) delete d.startToken;
+    if (device.startToken !== token) delete device.env;
+    Object.assign(device, { startToken: token, english, names, usedAt: clock() });
+    await save();
+    return true;
+  }
+  async function removeStartToken(token: string): Promise<void> {
+    let changed = false;
+    for (const d of state.liveDevices || []) if (d.startToken === token) { delete d.startToken; changed = true; }
+    if (changed) await save();
+  }
+
+  /** The app started a card (or iOS rotated its token). since: when the incident was first seen (ms). Idempotent. */
+  async function registerLiveActivity(token: string, since: number, english: boolean, from: { key?: unknown; names?: boolean } = {}): Promise<void> {
+    const now = clock();
+    const device = findDevice(from.key);
+    const known = (state.liveActivities || []).find(t => t.token === token);
+    // One card per device: a new one replaces the one before it.
+    const list = (state.liveActivities || []).filter(t => t.token !== token && now - t.addedAt < LIVE_TOKEN_MAX_AGE_MS && !(device && t.device === device.hash));
+    const safeSince = Number.isFinite(since) && since > 0 && since <= now + 60_000 ? since : now;
+    state.liveActivities = [{ ...known, token, since: known?.since ?? safeSince, english, addedAt: known?.addedAt ?? now,
+      ...(device ? { device: device.hash, names: from.names !== false } : {}) }, ...list].slice(0, MAX_LIVE_TOKENS);
+    if (device) {
+      device.usedAt = now;
+      if (state.liveMemory?.incident) device.startedFor = state.liveMemory.incident.since;
+    }
+    await save();
+  }
+
+  /** The app ended its card itself (recovered, hidden, a quiet Focus, sign-out): nothing more is sent to it. */
   async function forgetLiveActivity(token: string): Promise<void> {
     const before = state.liveActivities?.length || 0;
     state.liveActivities = (state.liveActivities || []).filter(t => t.token !== token);
@@ -170,53 +231,112 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   }
 
   const liveActivityCount = () => state.liveActivities?.length || 0;
+  /** A card is up for an open incident: worth a wake-up before it goes stale. */
+  const needsHeartbeat = () => Boolean(state.liveMemory?.incident) && liveActivityCount() > 0;
+  const downNow = () => state.liveMemory?.incident?.down || [];
 
-  /**
-   * After a watch run: bring every running card up to date, or end it once nothing is down. Called inside the request that
-   * ran the watch, so it costs nothing between requests. A card whose counts did not change gets nothing (no wasted push).
-   * Ended, expired and dead tokens are forgotten.
-   */
-  async function pushLiveActivities(rows: Pick<ProgramRow, 'tone'>[]): Promise<{ updated: number; ended: number }> {
-    const list = state.liveActivities || [];
-    if (!list.length) return { updated: 0, ended: 0 };
+  /** One send, trying the other APNs environment when this one does not know the token. */
+  async function liveSend(token: string, env: ApnsEnv, payload: string, priority: 5 | 10) {
+    let result = await liveSender(token, payload, env, priority).catch(() => ({ sent: false } as const));
+    let used = env;
+    if (!result.sent && 'wrongEnv' in result && result.wrongEnv) {
+      used = env === 'sandbox' ? 'production' : 'sandbox';
+      result = await liveSender(token, payload, used, priority).catch(() => ({ sent: false } as const));
+    }
+    const dead = !result.sent && (('dead' in result && Boolean(result.dead)) || ('wrongEnv' in result && Boolean(result.wrongEnv)));
+    return { sent: result.sent, dead, env: used };
+  }
+
+  /** sounded: this run already sent an ordinary alert, so the card's own alert stays silent. checked: the sites were just visited. */
+  interface LivePushOptions { sounded?: boolean; heartbeat?: boolean; checked?: boolean }
+
+  async function pushLive(rows: LiveRow[], options: LivePushOptions): Promise<{ updated: number; ended: number; started: number }> {
     const now = clock();
-    const counts = incidentCounts(rows);
-    const event = liveActivityEvent(counts);
+    const reading = liveReading(rows);
+    const memory = observeIncident(state.liveMemory, reading.down, now);
+    const memoryChanged = JSON.stringify(memory) !== JSON.stringify(state.liveMemory);
+    state.liveMemory = memory;
+    const event = liveActivityEvent(reading);
+    const today = outagesToday(memory.outages, now);
+    const sound = !(options.sounded && nativeCount() > 0);
+    const seconds = Math.floor(now / 1000);
+    const checked = options.checked ? now : undefined;
     // Outcomes per token; applied at the end to the CURRENT list, so a token registered or forgotten while the sends
     // were awaited is neither lost nor brought back.
     const drop = new Set<string>();
     const patch = new Map<string, Partial<LiveActivityToken>>();
-    let updated = 0, ended = 0;
-    for (const device of list) {
-      if (now - device.addedAt >= LIVE_TOKEN_MAX_AGE_MS) { drop.add(device.token); continue; }
-      const contentState = incidentContentState(counts, device.since, device.english, event === 'end');
-      const signature = `${event}:${counts.bad}/${counts.warn}/${counts.working}/${counts.total}`;
-      if (event === 'update' && device.last === signature) continue;
-      const payload = liveActivityPayload(event, contentState, Math.floor(now / 1000));
-      const env = device.env || defaultApnsEnv();
-      let result = await liveSender(device.token, payload, env).catch(() => ({ sent: false } as const));
-      let usedEnv = env;
-      if (!result.sent && 'wrongEnv' in result && result.wrongEnv) {
-        usedEnv = env === 'sandbox' ? 'production' : 'sandbox';
-        result = await liveSender(device.token, payload, usedEnv).catch(() => ({ sent: false } as const));
-      }
+    let updated = 0, ended = 0, started = 0, devicesChanged = false;
+    for (const card of state.liveActivities || []) {
+      if (now - card.addedAt >= LIVE_TOKEN_MAX_AGE_MS) { drop.add(card.token); continue; }
+      const device = card.device ? (state.liveDevices || []).find(d => d.hash === card.device) : undefined;
+      if (device && memory.incident && device.startedFor !== memory.incident.since) { device.startedFor = memory.incident.since; devicesChanged = true; }
+      const name = card.names === false ? undefined : reading.name;
+      const signature = `${event}:${reading.bad}/${reading.warn}/${reading.working}/${reading.total}/${today}/${name || ''}`;
+      const changed = card.last !== signature;
+      const refresh = options.heartbeat && now - (card.sentAt || card.addedAt) >= LIVE_REFRESH_AFTER_MS;
+      if (event === 'update' && !changed && !refresh && !options.checked) continue;
+      const newlyDown = card.lastBad !== undefined && reading.bad > card.lastBad;
+      const important = event === 'end' || options.checked === true || (card.lastBad !== undefined && reading.bad !== card.lastBad);
+      const alert = event === 'end' ? liveAlert('recovered', 0, card.english, sound)
+        : newlyDown ? liveAlert('down', reading.bad, card.english, sound) : undefined;
+      const contentState = incidentContentState({ counts: reading, since: card.since, english: card.english, recovered: event === 'end', today, name, checked, now });
+      const result = await liveSend(card.token, card.env || defaultApnsEnv(), liveActivityPayload(event, contentState, seconds, alert), important ? 10 : 5);
       if (result.sent) {
-        if (event === 'end') { ended += 1; drop.add(device.token); continue; }
+        if (event === 'end') { ended += 1; drop.add(card.token); continue; }
         updated += 1;
-        patch.set(device.token, { env: usedEnv, last: signature });
-      } else if (('dead' in result && result.dead) || ('wrongEnv' in result && result.wrongEnv)) {
-        drop.add(device.token); // dead, or neither environment knows this token
-      } // else a timeout or 5xx: try again on the next run
+        patch.set(card.token, { env: result.env, last: signature, lastBad: reading.bad, sentAt: now });
+      } else if (result.dead) drop.add(card.token);
+      // else a timeout or 5xx: try again on the next run
     }
     if (drop.size || patch.size) {
       state.liveActivities = (state.liveActivities || [])
         .filter(t => !drop.has(t.token))
         .map(t => (patch.has(t.token) ? { ...t, ...patch.get(t.token) } : t));
-      await save();
     }
-    return { updated, ended };
+    // Push-to-start: once per device and incident, only where no card of this device is already followed.
+    const incident = memory.incident;
+    if (incident) {
+      for (const device of [...(state.liveDevices || [])]) {
+        const token = device.startToken;
+        if (!token || device.startedFor === incident.since) continue;
+        if ((state.liveActivities || []).some(t => t.device === device.hash)) continue;
+        const before = device.startedFor;
+        device.startedFor = incident.since; // claimed before the send, so a run that overlaps cannot start a second card
+        devicesChanged = true;
+        const english = device.english === true;
+        const name = device.names === false ? undefined : reading.name;
+        const contentState = incidentContentState({ counts: reading, since: incident.since, english, recovered: false, today, name, checked, now });
+        const result = await liveSend(token, device.env || defaultApnsEnv(), liveActivityPayload('start', contentState, seconds, liveAlert('down', reading.bad, english, sound)), 10);
+        if (result.sent) { started += 1; device.env = result.env; }
+        else {
+          device.startedFor = before;
+          if (result.dead) delete device.startToken;
+        }
+      }
+    }
+    if (drop.size || patch.size || devicesChanged || memoryChanged) await save();
+    return { updated, ended, started };
+  }
+
+  /**
+   * After a watch run (or a heartbeat): bring every running card up to date, end it once nothing is down, and start one on the
+   * devices that have none. Runs inside the request that asked for it. One run at a time.
+   */
+  let liveQueue: Promise<unknown> = Promise.resolve();
+  function pushLiveActivities(rows: LiveRow[], options: LivePushOptions = {}) {
+    const run = liveQueue.catch(() => undefined).then(() => pushLive(rows, options));
+    liveQueue = run;
+    return run;
+  }
+
+  /** The counts as of the last run, for Android's ongoing notification. */
+  function liveStatus(rows: LiveRow[]) {
+    const now = clock();
+    const { down: _down, name: _name, ...counts } = liveReading(rows);
+    return { ...counts, since: state.liveMemory?.incident?.since ?? null, today: outagesToday(state.liveMemory?.outages || [], now) };
   }
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
-    registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities };
+    registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
+    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }

@@ -272,8 +272,7 @@ struct OrbitFocusFilter: SetFocusFilterIntent {
         OrbitShared.writeFocus(f)
         await MainActor.run {
             WidgetCenter.shared.reloadAllTimelines()
-            if f.quietLockScreen { OrbitLiveActivity.endAll() }
-            else if let d = OrbitNative.shared.data { OrbitLiveActivity.sync(with: d) }
+            OrbitLiveActivity.focusChanged(OrbitNative.shared.data)
         }
         return .result()
     }

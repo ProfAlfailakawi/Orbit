@@ -53,10 +53,14 @@ final class OrbitLiveActivityTests: XCTestCase {
         XCTAssertEqual(OrbitLivePhrase.detail(working: 3, total: 5, english: false), "3 من 5 تعمل")
     }
 
-    func testLockScreenCarriesNoProgramNameOrAccount() throws {
-        let s = OrbitLive.incident(from: data([.bad]), since: t0)!
-        let json = String(decoding: try JSONEncoder().encode(s), as: UTF8.self)
+    func testTheNameTravelsOnlyForOneDownProgramAndNeverUnderAHidingFocus_andNeverTheAccount() throws {
+        // The name is for the unlocked Dynamic Island only (the Lock Screen view never draws it); a Focus that hides names
+        // keeps it out of the state altogether.
+        let hidden = OrbitLive.incident(from: data([.bad]), since: t0, hideNames: true)!
+        let json = String(decoding: try JSONEncoder().encode(hidden), as: UTF8.self)
         XCTAssertFalse(json.contains("P0")); XCTAssertFalse(json.contains("operator"))
+        XCTAssertEqual(OrbitLive.incident(from: data([.bad]), since: t0)?.name, "P0")
+        XCTAssertNil(OrbitLive.incident(from: data([.bad, .bad]), since: t0)?.name)
     }
 }
 

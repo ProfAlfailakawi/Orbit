@@ -11,7 +11,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 17.0, *) { try? Tips.configure() }
         // Control Center's «المدار» (and any intent the system runs in the app) opens its screen through the shell's own routes.
         OrbitIntentRouter.open = { ShellModel.shared.open($0) }
-        OrbitIntentRouter.hideLive = { OrbitLiveActivity.endAll() }
+        OrbitIntentRouter.hideLive = { await OrbitLiveActivity.hide() }
+        OrbitIntentRouter.checkNow = { await OrbitLiveActivity.checkNow() }
+        // A push-to-start or a rotated token launches the app in the background: listen from the first moment.
+        OrbitLiveActivity.start()
         // Override point for customization after application launch.
         return true
     }

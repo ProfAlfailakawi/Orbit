@@ -84,16 +84,21 @@ export function sendApns(deviceToken: string, title: string, body: string, data:
   }, payload, env);
 }
 
-/** A Live Activity update or end, sent to the activity's own push token (not the device token). Silent: no alert, no sound. */
-export type LiveActivitySender = (activityToken: string, payload: string, env: ApnsEnv) => Promise<ApnsResult>;
+/**
+ * A Live Activity start (to the push-to-start token), update or end (to the activity's own token). Priority 10 for the
+ * moments that matter (start, end, a change in what is down), 5 for the rest: only 10 counts against Apple's hourly budget,
+ * which is why the app does not declare NSSupportsLiveActivitiesFrequentUpdates.
+ */
+export type LiveActivitySender = (activityToken: string, payload: string, env: ApnsEnv, priority: 5 | 10) => Promise<ApnsResult>;
 
-export const sendApnsLiveActivity: LiveActivitySender = (activityToken, payload, env) => {
+export const sendApnsLiveActivity: LiveActivitySender = (activityToken, payload, env, priority) => {
   const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
   return postApns(activityToken, {
     'apns-topic': `${topic}.push-type.liveactivity`,
     'apns-push-type': 'liveactivity',
-    'apns-priority': '10',
-    'apns-expiration': '0',
+    'apns-priority': String(priority),
+    // A start or an end is worth delivering a little late; an update that missed its moment is not.
+    'apns-expiration': /"event":"(start|end)"/.test(payload) ? String(Math.floor(Date.now() / 1000) + 3600) : '0',
   }, payload, env);
 };
 

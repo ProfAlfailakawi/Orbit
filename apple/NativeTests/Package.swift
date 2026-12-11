@@ -11,6 +11,7 @@ let package = Package(
     targets: [
         .target(name: "NativeKit", path: "Sources/NativeKit"),
         .target(name: "OrbitLogic", path: "Sources/OrbitLogic"),
-        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "OrbitLogic"], path: "Tests/NativeCoreTests"),
+        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "OrbitLogic"], path: "Tests/NativeCoreTests",
+                    exclude: ["orbit-live-contract.json"]),
     ]
 )

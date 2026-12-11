@@ -1,10 +1,15 @@
 package kw.edu.orbit.app;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -16,6 +21,76 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) openAppLink(getIntent());
+    }
+
+    private static final int NOTIFICATIONS_REQUEST = 71;
+
+    /** The ongoing incident notification (OrbitLiveNotice) is refreshed on the way in and on the way out. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        refreshIncidentNotice(true);
+    }
+
+    @Override
+    public void onPause() {
+        refreshIncidentNotice(false);
+        super.onPause();
+    }
+
+    /**
+     * The Android page publishes nothing for the shell (that is iOS only), so the page itself is asked, with its own
+     * session: signed in as the operator (not a Demo tab), which language, and, once, for the device key (the same request
+     * the iPhone app makes). The page is not changed. Answers are parked in a window variable and read back, because
+     * evaluateJavascript does not wait for a promise.
+     */
+    private boolean noticeAsking;
+
+    private void refreshIncidentNotice(boolean onScreen) {
+        // One round at a time: quick resumes must not ask for several device keys.
+        if (noticeAsking) return;
+        noticeAsking = true;
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView == null) { noticeAsking = false; return; }
+        String url = webView.getUrl();
+        // Only Orbit's own page answers for who is signed in.
+        if (url == null || !APP_LINK_HOST.equalsIgnoreCase(Uri.parse(url).getHost())) { noticeAsking = false; return; }
+        android.content.Context app = getApplicationContext();
+        boolean haveKey = OrbitLiveNotice.hasKey(app);
+        webView.evaluateJavascript("(function(){try{var s=window.sessionStorage;var demo=/^demo_[0-9a-f]{64}$/.test(String(s.getItem('orbit.demo.session')||''));"
+            + "var t=s.getItem('orbit.operator.session');var h=t?{Authorization:'Bearer '+t}:{};var en=(document.documentElement.lang||'ar').indexOf('en')===0;"
+            + "if(demo){window.__orbitLive='demo';return}"
+            + "fetch('/api/auth/session',{headers:h,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(a){"
+            + "if(!a.authenticated){window.__orbitLive='out';return}"
+            + (haveKey || !onScreen ? "window.__orbitLive=en?'in-en':'in-ar';" :
+               "return fetch('/api/push/live-device',{method:'POST',headers:h,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(k){window.__orbitLive=(en?'in-en ':'in-ar ')+(k&&k.key||'')})")
+            + "}).catch(function(){window.__orbitLive='unknown'})}catch(e){window.__orbitLive='unknown'}})()", null);
+        webView.postDelayed(() -> webView.evaluateJavascript("(function(){var v=window.__orbitLive||'';delete window.__orbitLive;return v})()", (value) -> {
+            noticeAsking = false;
+            String answer = value == null ? "" : value.replace("\"", "");
+            if (answer.equals("out") || answer.equals("demo")) {
+                if (answer.equals("out")) OrbitLiveNotice.signOut(app);
+                return;
+            }
+            if (!answer.startsWith("in-")) return;
+            boolean english = answer.startsWith("in-en");
+            OrbitLiveNotice.setLanguage(app, english);
+            String key = OrbitLiveLogic.keyFrom(answer);
+            if (!key.isEmpty()) {
+                OrbitLiveNotice.setKey(app, key, english);
+                // Android 13+: asked once, only after a signed-in owner has something to be told about.
+                if (Build.VERSION.SDK_INT >= 33
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    && !getPreferences(MODE_PRIVATE).getBoolean("askedNotifications", false)) {
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotifications", true).apply();
+                    ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATIONS_REQUEST);
+                }
+            }
+            if (OrbitLiveNotice.hasKey(app)) {
+                OrbitLiveNotice.schedule(app);
+                new Thread(() -> OrbitLiveNotice.refresh(app, false)).start();
+            }
+        }), 3000);
     }
 
     @Override

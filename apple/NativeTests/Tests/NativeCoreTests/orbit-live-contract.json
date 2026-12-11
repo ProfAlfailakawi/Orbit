@@ -1,0 +1,61 @@
+{
+  "start": {
+    "timestamp": 1796806800,
+    "event": "start",
+    "content-state": {
+      "bad": 1,
+      "warn": 1,
+      "working": 3,
+      "total": 5,
+      "since": 818498760,
+      "english": false,
+      "recovered": false,
+      "today": 2,
+      "name": "مثال"
+    },
+    "stale-date": 1796808600,
+    "relevance-score": 100,
+    "attributes-type": "OrbitIncidentAttributes",
+    "attributes": {
+      "kind": "incident"
+    },
+    "input-push-token": 1,
+    "alert": {
+      "title": "أوربت",
+      "body": "برنامج واحد متوقف",
+      "sound": "default"
+    }
+  },
+  "update": {
+    "timestamp": 1796806800,
+    "event": "update",
+    "content-state": {
+      "bad": 1,
+      "warn": 1,
+      "working": 3,
+      "total": 5,
+      "since": 818498760,
+      "english": true,
+      "recovered": false,
+      "checked": 818499600
+    },
+    "stale-date": 1796808600,
+    "relevance-score": 100
+  },
+  "end": {
+    "timestamp": 1796806800,
+    "event": "end",
+    "content-state": {
+      "bad": 0,
+      "warn": 1,
+      "working": 3,
+      "total": 5,
+      "since": 818498760,
+      "english": false,
+      "recovered": true,
+      "today": 2,
+      "minutes": 14
+    },
+    "dismissal-date": 1796807100
+  }
+}
