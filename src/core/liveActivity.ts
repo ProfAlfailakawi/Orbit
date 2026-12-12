@@ -140,6 +140,8 @@ export function incidentContentState({ counts, since, english, recovered, today,
     recovered,
     ...(today ? { today } : {}),
     ...(recovered && now !== undefined ? { minutes: Math.max(1, Math.round((now - since) / 60_000)) } : {}),
+    // The real moment this run saw everything back (never a fallback): the app's one-time «رجع يعمل» moment needs it.
+    ...(recovered && now !== undefined ? { recoveredAt: now / 1000 - APPLE_EPOCH } : {}),
     ...(!recovered && name ? { name } : {}),
     ...(checked !== undefined ? { checked: checked / 1000 - APPLE_EPOCH } : {}),
   };
