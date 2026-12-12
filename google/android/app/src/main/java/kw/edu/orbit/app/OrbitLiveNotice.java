@@ -1,6 +1,7 @@
 package kw.edu.orbit.app;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
@@ -22,6 +23,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
+import kw.edu.livekit.LivePrivacy;
 
 /**
  * The ongoing notification while a program is down. Android has no Live Activity and this app has no Firebase Cloud
@@ -213,12 +215,18 @@ final class OrbitLiveNotice {
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Notification publicVersion = new NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.mipmap.ic_launcher_foreground)
+            .setContentTitle(LivePrivacy.publicTitle("unknown", english))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, alert ? ALERTS : CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher_foreground)
             .setContentTitle(OrbitLiveLogic.headline(bad, english))
             .setContentText(OrbitLiveLogic.line(reading.optInt("working"), reading.optInt("total"), reading.optInt("today"), downMinutes, english))
             .setContentIntent(PendingIntent.getActivity(context, 0, open, flags))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setOnlyAlertOnce(!alert)
             .setOngoing(bad > 0);
