@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import UIKit
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -38,7 +39,7 @@ enum OrbitLiveKey {
 @MainActor
 final class OrbitLiveHost: LiveHost {
     typealias Attributes = OrbitIncidentAttributes
-    static let englishKey = "orbit.live.english"
+    static let englishKey = OrbitLiveHostKeys.english
 
     static let shared = OrbitLiveHost()
     static let coordinator = LiveCoordinator(
@@ -60,17 +61,68 @@ final class OrbitLiveHost: LiveHost {
         let s = activity.content.state
         return ["key": key, "activityId": activity.id, "token": token, "since": String(Int(s.since.timeIntervalSince1970)),
                 "english": String(s.english), "names": String(!OrbitShared.readFocus().hideNames)]
+            .merging(OrbitLiveRules.wire(OrbitCalm.settings)) { a, _ in a }
     }
 
     func startRegistration(token: String) -> [String: String]? {
         let focus = OrbitShared.readFocus()
         guard let key = OrbitLiveKey.read(), !focus.quietLockScreen else { return nil }
         return ["key": key, "token": token, "english": String(UserDefaults.standard.bool(forKey: Self.englishKey)), "names": String(!focus.hideNames)]
+            .merging(OrbitLiveRules.wire(OrbitCalm.settings)) { a, _ in a }
     }
 
-    func dismissedByPerson(key: String) { OrbitShared.writeLiveHidden(true) }
+    /// A swipe is a hide of this incident, the same as the button: remembered, counted, and the third one asks.
+    func dismissedByPerson(key: String) {
+        OrbitShared.writeLiveHidden(true)
+        Task { await OrbitCalm.hidden(since: nil) }
+    }
 }
 #endif
+
+/// What the calm charter remembers on this phone: the person's switches, the hidden incidents, the counters, and one question
+/// waiting to be asked. Small JSON in UserDefaults (the kit's `LiveCalmStore`); nothing leaves the phone except the sound choices
+/// (quiet hours, the alert switch), which the server needs to keep a sound away from a quiet hour.
+@MainActor
+enum OrbitCalm {
+    static let book = OrbitCalmBook(store: LiveCalmStore(prefix: "orbit.live"))
+    static var settings: LiveCalmSettings {
+        get { book.settings }
+        set { book.settings = newValue }
+    }
+    static var hideMemory: LiveHideMemory { book.hideMemory }
+
+    static func record(_ event: LiveMetrics.Event) { book.record(event) }
+    static func seen(since: Date) { book.seen(since: since) }
+
+    /// «أخفِ» or a swipe. `since` nil: the incident last seen. The third one asks, once.
+    static func hidden(since: Date?) async {
+        if case .askToStop = book.hide(since: since) { await askIfPending() }
+    }
+
+    /// The one question, once ever. Only with the app in front (a hide from the Lock Screen waits for the next time it opens).
+    static func askIfPending() async {
+        guard book.askPending, UIApplication.shared.applicationState == .active, let top = topController() else { return }
+        book.askPending = false
+        let q = OrbitCardWords.stopQuestion(english: UserDefaults.standard.bool(forKey: OrbitLiveHostKeys.english))
+        let stop: Bool = await withCheckedContinuation { cont in
+            let alert = UIAlertController(title: nil, message: q.text, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: q.keep, style: .cancel) { _ in cont.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: q.stop, style: .destructive) { _ in cont.resume(returning: true) })
+            top.present(alert, animated: true)
+        }
+        book.answer(stop: stop)
+        if stop { OrbitLiveActivity.settingsChanged() }
+    }
+
+    private static func topController() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        var top = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        return top
+    }
+}
+
+enum OrbitLiveHostKeys { static let english = "orbit.live.english" }
 
 @MainActor
 enum OrbitLiveActivity {
@@ -79,6 +131,29 @@ enum OrbitLiveActivity {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         OrbitLiveHost.coordinator.start()
+        // The sound choices reach the server again (a change made offline, a new time zone); the server writes nothing when they are the same.
+        postSettings()
+        #endif
+    }
+
+    /// Quiet hours or the alert switch changed (or the person answered «stop»): the server hears it, the card follows it.
+    static func settingsChanged() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        postSettings()
+        let kit = OrbitLiveHost.coordinator
+        if !OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) { kit.endAll(); kit.removeStartRegistration(); return }
+        kit.refreshStartRegistration()
+        if let d = OrbitNative.shared.freshData { sync(with: d) }
+        #endif
+    }
+
+    private static func postSettings() {
+        #if canImport(ActivityKit)
+        guard let key = OrbitLiveKey.read() else { return }
+        var body = OrbitLiveRules.wire(OrbitCalm.settings)
+        body["key"] = key
+        Task { _ = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/settings", body) }
         #endif
     }
 
@@ -89,18 +164,26 @@ enum OrbitLiveActivity {
         let kit = OrbitLiveHost.coordinator
         // Switched off in Settings: whatever is up leaves and the server stops.
         guard kit.enabled else { kit.endAll(); kit.removeStartRegistration(); return }
+        // Switched off in «بطاقات شاشة القفل», or stopped by the person's answer: the same, until they turn it back on.
+        let calm = OrbitCalm.settings, memory = OrbitCalm.hideMemory
+        guard OrbitLiveRules.kindOn(hide: memory, settings: calm) else { kit.endAll(); kit.removeStartRegistration(); return }
+        Task { await OrbitCalm.askIfPending() }
         let usable = OrbitLive.usable(d)
         if usable { UserDefaults.standard.set(d.english, forKey: OrbitLiveHost.englishKey) }
         let focus = OrbitShared.readFocus()
         if focus.quietLockScreen { kit.removeStartRegistration() } else if usable { kit.refreshStartRegistration() }
 
-        let plan = LiveReconcile.plan(kit.cards(), desired: "incident")
+        // One card for the person: the kit's engine picks it (this incident, unless it was hidden), and every other card leaves.
+        let incidentSince = kit.activities.first { $0.activityState == .active || $0.activityState == .stale }?.content.state.since ?? now
+        let pick = OrbitLiveRules.pick(since: incidentSince, hide: memory, settings: calm)
+        let plan = LiveReconcile.plan(kit.cards(), picking: pick)
         for id in plan.end { kit.end(kit.activity(id)) }
         for id in plan.forget { kit.unregister(id) }
         let current = kit.activity(plan.keep)
         if OrbitLive.clearsHidden(usable: usable, bad: d.count(.bad)) { OrbitShared.writeLiveHidden(false) }
+        if let current { OrbitCalm.seen(since: current.content.state.since) }
         switch OrbitLive.decide(usable: usable, bad: d.count(.bad), running: current != nil,
-                                quiet: focus.quietLockScreen, hidden: OrbitShared.readLiveHidden()) {
+                                quiet: focus.quietLockScreen, hidden: OrbitShared.readLiveHidden() || pick.primary == nil) {
         case .none: break
         case .end:
             // A Focus asked for a quiet Lock Screen: the card leaves now; the next reading after the Focus ends brings it back.
@@ -108,6 +191,7 @@ enum OrbitLiveActivity {
         case .start:
             guard let state = OrbitLive.incident(from: d, since: now, now: now, hideNames: focus.hideNames) else { return }
             kit.request(OrbitIncidentAttributes(), content: content(state, now: now))
+            OrbitCalm.seen(since: now)
         case .update:
             guard let current, var state = OrbitLive.incident(from: d, since: current.content.state.since, now: now, hideNames: focus.hideNames) else { return }
             state.today = current.content.state.today
@@ -136,7 +220,9 @@ enum OrbitLiveActivity {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
         let kit = OrbitLiveHost.coordinator
+        let since = kit.activities.first?.content.state.since
         for a in kit.activities { await kit.end(a)?.value }
+        await OrbitCalm.hidden(since: since)
         #endif
     }
 
@@ -144,6 +230,7 @@ enum OrbitLiveActivity {
     static func checkNow() async {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *), let key = OrbitLiveKey.read() else { return }
+        OrbitCalm.record(.tapped)
         _ = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/check", ["key": key])
         #endif
     }

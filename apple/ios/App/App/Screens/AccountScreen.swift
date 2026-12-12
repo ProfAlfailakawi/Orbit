@@ -53,6 +53,7 @@ struct AccountScreen: View {
                 .accessibilityHint(ot("تلقائي يتبع مظهر الجهاز", "Automatic follows the device"))
             }
             if let push = d.push { alerts(push) }
+            if !d.demo { cardsLink }
             if d.canPasskeys {
                 Section(ot("الأمان", "Security")) {
                     Button { native.openPasskeys() } label: {
@@ -119,6 +120,25 @@ struct AccountScreen: View {
         .background(KitTheme.surface, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.7))
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Lock Screen cards (the calm charter's page: which cards, which alerts, quiet hours)
+
+    private var cardsLink: some View {
+        Section {
+            NavigationLink {
+                OrbitCardsScreen()
+            } label: {
+                HStack(spacing: 12) {
+                    OGlyph(symbol: "lock.rectangle.stack", tint: KitTheme.brand)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(OrbitCardWords.settingsRowTitle(english: en)).foregroundStyle(KitTheme.textPrimary)
+                        Text(OrbitCardWords.settingsRowDetail(english: en)).font(.footnote).foregroundStyle(KitTheme.textSecondary)
+                    }
+                }
+            }
+            .frame(minHeight: 44)
+        }
     }
 
     // MARK: Alerts (not offered in the demo: the page publishes no `push` for it)

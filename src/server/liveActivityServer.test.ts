@@ -269,3 +269,17 @@ test('server.ts sends the alerts and the card before it gives up on a failed sav
     assert.ok(notified > -1 && notified < gaveUp, `${route}: notify must come before giving up on an unsaved run`);
   }
 });
+
+test('the sync lease is released before the pushes go out on the failed-save path (both sync routes), and only once', () => {
+  const source = fs.readFileSync(new URL('../../server.ts', import.meta.url), 'utf8');
+  for (const route of ["app.post('/api/github/sync'", "app.post('/internal/scheduler/github-sync'"]) {
+    const from = source.indexOf(route);
+    assert.ok(from > -1, route);
+    const body = source.slice(from, source.indexOf('\n  app.', from + 10));
+    const released = body.indexOf('await releaseGithubSyncLease(');
+    const notified = body.indexOf('notifyWhenUnsaved(');
+    assert.ok(released > -1 && released < notified, `${route}: release the lease, then notify`);
+  }
+  const scheduler = source.slice(source.indexOf("app.post('/internal/scheduler/github-sync'"));
+  assert.match(scheduler.slice(0, scheduler.indexOf('\n  app.', 10)), /if \(!leaseReleased\) await releaseGithubSyncLease/, 'the catch must not release a second time');
+});
