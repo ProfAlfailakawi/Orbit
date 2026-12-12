@@ -88,9 +88,19 @@ public class MainActivity extends BridgeActivity {
             }
             if (OrbitLiveNotice.hasKey(app)) {
                 OrbitLiveNotice.schedule(app);
+                OrbitFcmService.registerCurrent(app);
                 new Thread(() -> OrbitLiveNotice.refresh(app, false)).start();
             }
         }), 3000);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NOTIFICATIONS_REQUEST && grantResults.length > 0
+            && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            OrbitFcmService.registerCurrent(getApplicationContext());
+        }
     }
 
     @Override

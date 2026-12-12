@@ -9,7 +9,7 @@ import { validApnsToken } from '../core/apns.ts';
 import { parseLiveCalm, validLiveActivityToken } from '../core/liveActivity.ts';
 import type { createPushService } from '../core/pushService.ts';
 
-type Push = Pick<ReturnType<typeof createPushService>, 'useDevice' | 'setLiveCalm' | 'setNativeCalm' | 'registerLiveActivity' | 'forgetLiveActivity' | 'setStartToken' | 'removeStartToken' | 'revokeLiveDevice' | 'liveStatus'>;
+type Push = Pick<ReturnType<typeof createPushService>, 'useDevice' | 'setLiveCalm' | 'setNativeCalm' | 'registerLiveActivity' | 'forgetLiveActivity' | 'setStartToken' | 'setAndroidToken' | 'removeStartToken' | 'revokeLiveDevice' | 'liveStatus'>;
 
 export function registerLiveRoutes(app: express.Express, deps: {
   push: Push;
@@ -32,13 +32,13 @@ export function registerLiveRoutes(app: express.Express, deps: {
     return Math.max(gate.take(now), globalGate.take(now));
   };
   const idOf = (body: Record<string, unknown>) => String(body.key || body.token || '').slice(0, 80);
-  const post = (path: string, handler: (body: Record<string, unknown>, res: express.Response) => Promise<unknown>) =>
+  const post = (path: string, handler: (body: Record<string, unknown>, res: express.Response, req: express.Request) => Promise<unknown>) =>
     app.post(path, (req, res, next) => {
       res.setHeader('Cache-Control', 'no-store');
       const body: Record<string, unknown> = req.body || {};
       const wait = limited(`${path}:${idOf(body) || req.ip}`, path === '/api/live/status' ? 6 : 20);
       if (wait > 0) return void res.status(429).set('Retry-After', String(Math.max(1, Math.ceil(wait / 1000)))).json({ error: 'WAIT' });
-      void handler(body, res).catch(next);
+      void handler(body, res, req).catch(next);
     });
   /** The sound choices ride along only when the app sent them: an older app sends none and changes nothing. */
   const hasCalm = (body: Record<string, unknown>) => 'quiet' in body || 'alerts' in body;
@@ -67,6 +67,13 @@ export function registerLiveRoutes(app: express.Express, deps: {
     if (!validLiveActivityToken(body.token)) return bad(res);
     await deps.push.setStartToken(body.key, body.token, yes(body.english), yes(body.names), hasCalm(body) ? parseLiveCalm(body) : undefined);
     await nativeToo(body);
+    return res.json({ registered: true });
+  });
+  // The Android FCM token is sent only by a phone holding its existing 64-character device key.
+  post('/api/live/android-register', async (body, res, req) => {
+    const match = /^Bearer ([0-9a-f]{64})$/.exec(String(req.headers.authorization || ''));
+    if (!match || !(await deps.push.useDevice(match[1]))) return unknown(res);
+    if (!(await deps.push.setAndroidToken(match[1], body.token, yes(body.english)))) return bad(res);
     return res.json({ registered: true });
   });
   post('/api/live/start-remove', async (body, res) => {

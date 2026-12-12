@@ -1,10 +1,25 @@
 package kw.edu.orbit.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 
 import org.junit.Test;
 
 public class OrbitLiveLogicTest {
+
+    @Test public void fcmPayloadRejectsStaleAndFreeTextFields() {
+        long now = 1_800_000_000_000L;
+        java.util.Map<String, String> data = new java.util.HashMap<>();
+        data.put("liveVersion", "1"); data.put("liveKind", "incident"); data.put("liveAction", "start");
+        data.put("liveKey", String.valueOf(now - 60_000)); data.put("liveAsOf", String.valueOf(now));
+        data.put("liveBad", "1"); data.put("liveWarn", "0"); data.put("liveWorking", "2");
+        data.put("liveTotal", "3"); data.put("liveToday", "1");
+        assertNotNull(OrbitLiveLogic.parsePush(data, now));
+        assertNull(OrbitLiveLogic.parsePush(data, now + 301_000));
+        data.put("liveBad", "person@example.com");
+        assertNull(OrbitLiveLogic.parsePush(data, now));
+    }
 
     @Test
     public void oneSoundWhenDownAndWhenBack_andHiddenStaysHidden() {

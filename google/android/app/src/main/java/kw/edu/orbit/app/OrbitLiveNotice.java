@@ -22,6 +22,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.json.JSONObject;
 import kw.edu.livekit.LivePrivacy;
 
@@ -75,6 +76,7 @@ final class OrbitLiveNotice {
     }
 
     static boolean hasKey(Context context) { return !load(context).optString("key").isEmpty(); }
+    static String key(Context context) { return load(context).optString("key"); }
 
     static void setKey(Context context, String key, boolean english) {
         JSONObject state = load(context);
@@ -96,6 +98,7 @@ final class OrbitLiveNotice {
         String key = load(context).optString("key");
         if (key.isEmpty()) return;
         file(context).delete();
+        OrbitFcmService.clear(context);
         NotificationManagerCompat.from(context).cancel(ID);
         JobScheduler jobs = context.getSystemService(JobScheduler.class);
         if (jobs != null) jobs.cancel(JOB_PERIODIC);
@@ -163,11 +166,37 @@ final class OrbitLiveNotice {
             }
             put(state, "bad", bad);
             put(state, "since", since);
+            put(state, "asOf", System.currentTimeMillis());
             store(context, state);
         } catch (Exception error) {
             // Offline or a bad answer: keep what is shown; the next run reads again.
             Log.w(TAG, "refresh failed: " + error);
         }
+    }
+
+    /** A recent, numeric FCM data message can refresh the notice without opening the WebView. */
+    static synchronized void applyPush(Context context, Map<String, String> data) {
+        OrbitLiveLogic.Push push = OrbitLiveLogic.parsePush(data, System.currentTimeMillis());
+        if (push == null) return;
+        JSONObject state = load(context);
+        if (state.optString("key").isEmpty() || push.asOf + 120_000L < state.optLong("asOf")) return;
+        long shownSince = state.optLong("since");
+        if ("end".equals(push.action)) {
+            if (shownSince != push.since) return;
+            NotificationManagerCompat.from(context).cancel(ID);
+            put(state, "bad", 0); put(state, "since", 0); put(state, "asOf", push.asOf);
+            store(context, state);
+            return;
+        }
+        if (state.optLong("hidden") == push.since || (shownSince > push.since && state.optInt("bad") > 0)) return;
+        JSONObject reading = new JSONObject();
+        put(reading, "bad", push.bad); put(reading, "warn", push.warn);
+        put(reading, "working", push.working); put(reading, "total", push.total);
+        put(reading, "today", push.today); put(reading, "since", push.since);
+        show(context, reading, state.optBoolean("english"), push.bad, 0, push.since, false);
+        put(state, "bad", push.bad); put(state, "since", push.since); put(state, "asOf", push.asOf);
+        store(context, state);
+        schedule(context);
     }
 
     private static final class Answer {
