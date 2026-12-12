@@ -50,13 +50,18 @@ struct OrbitRing: View {
     let state: OrbitIncidentState
     var stale = false
     @Environment(\.isLuminanceReduced) private var dim
+    /// `.peak` for the one moment of the «رجع يعمل» bounce (OrbitCelebration), `.rest` always otherwise.
+    @Environment(\.liveCelebrationPhase) private var celebration
     var body: some View {
         let share = state.total > 0 ? Double(state.working) / Double(state.total) : 0
         let down = stale ? OrbitPalette.muted : OrbitPalette.bad
         ZStack {
             Circle().stroke(down.opacity(0.35), lineWidth: 5)
             Circle().trim(from: 0, to: share).stroke(LiveDim.color(stale ? OrbitPalette.muted : OrbitPalette.ok, dim), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
-            if state.recovered { Image(systemName: "checkmark").font(.headline.weight(.bold)).foregroundStyle(OrbitPalette.ok) }
+            if state.recovered {
+                Image(systemName: "checkmark").font(.headline.weight(.bold)).foregroundStyle(OrbitPalette.ok)
+                    .scaleEffect(celebration == .peak ? 1.3 : 1)
+            }
             else { Text(verbatim: String(state.bad)).font(.system(.headline, design: .rounded).weight(.heavy)).foregroundStyle(down).minimumScaleFactor(0.6).liveNumeric() }
         }
         .accessibilityElement(children: .ignore)

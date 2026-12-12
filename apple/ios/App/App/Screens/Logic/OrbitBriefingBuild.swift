@@ -90,6 +90,7 @@ enum OrbitLive {
         s.bad = 0; s.warn = d.count(.warn); s.working = d.working; s.total = d.verifiable.count; s.recovered = true
         s.name = nil
         s.minutes = max(1, Int((now.timeIntervalSince(last.since) / 60).rounded()))
+        s.recoveredAt = now
         return s
     }
 

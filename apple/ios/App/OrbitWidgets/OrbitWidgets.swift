@@ -299,6 +299,7 @@ struct OrbitIncidentLiveActivity: Widget {
                 OrbitIncidentLockScreen(state: context.state, stale: context.isStale) {
                     if #available(iOS 17.0, *) { OrbitIncidentActions(english: context.state.english) }
                 }
+                .orbitCelebration(context.state, isStale: context.isStale)
             }
             .activityBackgroundTint(OrbitPalette.ground)
             .activitySystemActionForegroundColor(OrbitPalette.ink)
@@ -313,6 +314,7 @@ struct OrbitIncidentLiveActivity: Widget {
                     Link(destination: OrbitLink.url("orbit")) { OrbitRing(state: s, stale: stale).frame(width: 46, height: 46) }
                         .padding(.leading, 4)
                         .liveDirection(english: s.english)
+                        .orbitCelebration(s, isStale: context.isStale, slot: "expanded")
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Link(destination: OrbitLink.url("roster")) { OrbitIslandSince(state: s, stale: stale) }

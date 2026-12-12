@@ -23,6 +23,13 @@ test('content state is the app OrbitIncidentState: since in seconds since 2001, 
   const recovered = incidentContentState({ counts: { bad: 0, warn: 1, working: 7, total: 8 }, since, english: true, recovered: true });
   assert.equal(recovered.recovered, true);
   assert.equal(recovered.bad, 0);
+  // The real recovery moment rides only on the recovered state, and only when the caller names the run's own clock.
+  assert.equal('recoveredAt' in recovered, false, 'no clock given: no recoveredAt, no fallback');
+  assert.equal('recoveredAt' in state, false);
+  const now = Date.UTC(2026, 11, 9, 9);
+  const withClock = incidentContentState({ counts: { bad: 0, warn: 0, working: 8, total: 8 }, since, english: false, recovered: true, now });
+  assert.equal(withClock.recoveredAt, now / 1000 - 978_307_200);
+  assert.equal('recoveredAt' in incidentContentState({ counts: { bad: 1, warn: 0, working: 7, total: 8 }, since, english: false, recovered: false, now }), false);
 });
 
 test('a payload without an alert is silent and carries the event', () => {
