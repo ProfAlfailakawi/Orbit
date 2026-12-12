@@ -34,9 +34,10 @@ export function validSubscription(value: unknown): value is PushSubscriptionJson
 
 type WebPushSender = (sub: PushSubscriptionJson, payload: string, options: { TTL: number; urgency: 'high' | 'normal'; timeout: number }) => Promise<unknown>;
 
-export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender; liveActivity?: LiveActivitySender; now?: () => number }) {
+export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender; liveActivity?: LiveActivitySender; androidLive?: (token: string, data: Record<string, string>) => Promise<{ sent: boolean; dead?: boolean }>; now?: () => number }) {
   const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env, sound) => sendApns(token, title, body, data, env, sound));
   const liveSender: LiveActivitySender = options.liveActivity || sendApnsLiveActivity;
+  const androidLiveSender = options.androidLive;
   const clock = options.now || Date.now;
   const webPushSender: WebPushSender = options.webPush || ((sub, payload, opts) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, opts));
   let state: Stored = { subscriptions: [] };
@@ -205,6 +206,23 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     return true;
   }
 
+  /** A Firebase registration is bound to the already authenticated device key, never to an arbitrary account id. */
+  async function setAndroidToken(key: unknown, token: unknown, english: boolean): Promise<boolean> {
+    const device = findDevice(key);
+    if (!device || typeof token !== 'string' || !/^[A-Za-z0-9_:\-]{30,400}$/.test(token)) return false;
+    for (const other of state.liveDevices || []) if (other !== device && other.androidToken === token) delete other.androidToken;
+    if (device.androidToken !== token) {
+      delete device.androidLast;
+      delete device.androidSince;
+      delete device.androidSentAt;
+    }
+    device.androidToken = token;
+    device.english = english;
+    device.usedAt = clock();
+    await save();
+    return true;
+  }
+
   /** An empty choice is no choice (the field is dropped, so the sound is allowed again). */
   /** The same choices for the ordinary notification of the same phone, found by its APNs token. False: the token is not known. */
   async function setNativeCalm(token: unknown, calm: LiveCalm): Promise<boolean> {
@@ -264,7 +282,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   const liveActivityCount = () => state.liveActivities?.length || 0;
   /** A card is up for an open incident: worth a wake-up before it goes stale. */
-  const needsHeartbeat = () => Boolean(state.liveMemory?.incident) && liveActivityCount() > 0;
+  const needsHeartbeat = () => Boolean(state.liveMemory?.incident) && (liveActivityCount() > 0 || (Boolean(androidLiveSender) && (state.liveDevices || []).some(d => Boolean(d.androidToken))));
   const downNow = () => state.liveMemory?.incident?.down || [];
 
   /** One send, trying the other APNs environment when this one does not know the token. */
@@ -351,6 +369,32 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
         }
       }
     }
+    // Data-only Android wake-up. The phone renders the real counts immediately, then can re-read the signed state.
+    // No title, program name, route, person or arbitrary text travels in the payload.
+    if (androidLiveSender) for (const device of state.liveDevices || []) {
+      if (!device.androidToken) continue;
+      const since = incident?.since ?? device.androidSince;
+      if (!since) continue;
+      const signature = incident ? `${since}:${reading.bad}/${reading.warn}/${reading.working}/${reading.total}/${today}` : '';
+      const refresh = options.heartbeat && now - (device.androidSentAt || 0) >= LIVE_REFRESH_AFTER_MS;
+      if (incident && signature === device.androidLast && !refresh && !options.checked) continue;
+      const action = !incident ? 'end' : device.androidSince === since ? 'update' : 'start';
+      const data: Record<string, string> = {
+        liveVersion: '1', liveAction: action, liveKind: 'incident', liveKey: String(since),
+        liveAsOf: String(now), liveBad: String(reading.bad), liveWarn: String(reading.warn),
+        liveWorking: String(reading.working), liveTotal: String(reading.total), liveToday: String(today),
+      };
+      try {
+        const result = await androidLiveSender(device.androidToken, data);
+        if (result.dead) { delete device.androidToken; delete device.androidLast; delete device.androidSince; devicesChanged = true; }
+        else if (result.sent) {
+          device.androidLast = signature;
+          device.androidSince = incident?.since;
+          device.androidSentAt = now;
+          devicesChanged = true;
+        }
+      } catch { /* Retried on the next watch or heartbeat. */ }
+    }
     if (drop.size || patch.size || devicesChanged || memoryChanged) await save();
     return { updated, ended, started };
   }
@@ -375,5 +419,5 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
     registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
-    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
+    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setAndroidToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }

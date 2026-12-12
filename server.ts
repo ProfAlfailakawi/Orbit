@@ -42,6 +42,7 @@ import { GoogleGenAI } from '@google/genai';
 import { createDemoGate } from './src/server/demoSandbox.ts';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 import {
   ingestAndCorrelateEvent,
   inspectRepositoryCapabilities,
@@ -330,7 +331,18 @@ async function startServer() {
     firestore, snapshotPath: SITE_SNAPSHOT_PATH, getPlatforms: () => platforms, githubToken: () => githubAuth.token(),
   });
   await siteService.load();
-  const pushService = createPushService({ firestore, snapshotPath: PUSH_SNAPSHOT_PATH });
+  const pushService = createPushService({
+    firestore, snapshotPath: PUSH_SNAPSHOT_PATH,
+    androidLive: firebaseAdminApp && process.env.ORBIT_ANDROID_LIVE_FCM === '1' ? async (token, data) => {
+      try {
+        await getMessaging(firebaseAdminApp).send({ token, data, android: { priority: 'high', ttl: 5 * 60_000 } });
+        return { sent: true };
+      } catch (error: any) {
+        const code = String(error?.code || '');
+        return { sent: false, dead: code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token' };
+      }
+    } : undefined,
+  });
   await pushService.load();
   const tokenWatch = createTokenWatch({ firestore });
   await tokenWatch.load();

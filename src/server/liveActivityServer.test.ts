@@ -16,14 +16,40 @@ const row = (id: string, tone: LiveRow['tone']) => ({ tone, platform: { id, code
 function service() {
   const now = { t: Date.UTC(2026, 11, 9, 9) };
   const sent: Array<{ token: string; aps: any; priority: number }> = [];
+  const android: Array<{ token: string; data: Record<string, string> }> = [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-live-'));
   const push = createPushService({
     firestore: null, snapshotPath: path.join(dir, 'push.json'), now: () => now.t,
     apns: async () => ({ sent: false }), webPush: async () => undefined,
     liveActivity: async (token, payload, _env, priority) => { sent.push({ token, aps: JSON.parse(payload).aps, priority }); return classifyApnsAnswer(200, ''); },
+    androidLive: async (token, data) => { android.push({ token, data }); return { sent: true }; },
   });
-  return { push, sent, now };
+  return { push, sent, android, now };
 }
+
+test('Android FCM uses the authenticated device and sends one private start, update and end', async () => {
+  const { push, android, now } = service();
+  await push.load();
+  const key = await push.createLiveDevice();
+  const token = 'fcm:' + 'A'.repeat(90);
+  assert.equal(await push.setAndroidToken('0'.repeat(64), token, false), false);
+  assert.equal(await push.setAndroidToken(key, token, false), true);
+  await push.pushLiveActivities([row('a', 'bad'), row('b', 'ok')]);
+  assert.equal(android.length, 1);
+  assert.equal(android[0].data.liveAction, 'start');
+  assert.equal(android[0].data.liveBad, '1');
+  assert.equal(android[0].data.liveAsOf, String(now.t));
+  assert.deepEqual(Object.keys(android[0].data).sort(), ['liveAction', 'liveAsOf', 'liveBad', 'liveKey', 'liveKind', 'liveToday', 'liveTotal', 'liveVersion', 'liveWarn', 'liveWorking'].sort(), 'no program name or free text');
+  await push.pushLiveActivities([row('a', 'bad'), row('b', 'ok')]);
+  assert.equal(android.length, 1, 'unchanged state is quiet');
+  await push.pushLiveActivities([row('a', 'bad'), row('b', 'bad')]);
+  assert.equal(android.at(-1)?.data.liveAction, 'update');
+  await push.pushLiveActivities([row('a', 'ok'), row('b', 'ok')]);
+  assert.equal(android.at(-1)?.data.liveAction, 'end');
+  await push.revokeLiveDevice(key);
+  await push.pushLiveActivities([row('a', 'bad')]);
+  assert.equal(android.length, 3, 'signed-out device gets no more pushes');
+});
 
 test('the first reading is a baseline; later outages are counted on the Kuwait day', () => {
   const t = Date.UTC(2026, 11, 9, 9);
@@ -144,6 +170,8 @@ test('the native routes refuse an unknown key and answer with counts only', asyn
   try {
     for (const p of ['register', 'start-register', 'check', 'status']) assert.equal((await post('/api/live/' + p, { key: 'f'.repeat(64), token: CARD })).status, 401);
     assert.equal((await post('/api/live/register', { key, token: 'nope' })).status, 400);
+    assert.equal((await post('/api/live/android-register', { token: 'fcm:' + 'A'.repeat(90) })).status, 401);
+    assert.equal((await fetch(base + '/api/live/android-register', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ token: 'fcm:' + 'A'.repeat(90), english: false }) })).status, 200);
     assert.equal((await post('/api/live/register', { key, activityId: 'A', token: CARD, since: '1', english: 'true', names: 'true' })).status, 200);
     assert.equal(push.liveActivityCount(), 1);
     assert.equal((await post('/api/live/unregister', { activityId: 'A', token: CARD })).status, 200);

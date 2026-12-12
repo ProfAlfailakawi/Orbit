@@ -39,6 +39,8 @@ export interface LiveCalm {
 export interface LiveDevice {
   hash: string; addedAt: number; usedAt: number;
   startToken?: string; env?: ApnsEnv; english?: boolean; names?: boolean;
+  /** Android FCM registration on this same authenticated device key. */
+  androidToken?: string; androidSince?: number; androidLast?: string; androidSentAt?: number;
   /** Sound choices of this phone (quiet hours, alert switch). */
   calm?: LiveCalm;
   /** `since` of the incident this device already has (or had) a card for: one start per device per incident. */

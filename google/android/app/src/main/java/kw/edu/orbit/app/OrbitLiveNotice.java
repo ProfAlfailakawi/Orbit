@@ -1,6 +1,7 @@
 package kw.edu.orbit.app;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.PendingIntent;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
@@ -21,7 +22,9 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.json.JSONObject;
+import kw.edu.livekit.LivePrivacy;
 
 /**
  * The ongoing notification while a program is down. Android has no Live Activity and this app has no Firebase Cloud
@@ -73,6 +76,7 @@ final class OrbitLiveNotice {
     }
 
     static boolean hasKey(Context context) { return !load(context).optString("key").isEmpty(); }
+    static String key(Context context) { return load(context).optString("key"); }
 
     static void setKey(Context context, String key, boolean english) {
         JSONObject state = load(context);
@@ -94,6 +98,7 @@ final class OrbitLiveNotice {
         String key = load(context).optString("key");
         if (key.isEmpty()) return;
         file(context).delete();
+        OrbitFcmService.clear(context);
         NotificationManagerCompat.from(context).cancel(ID);
         JobScheduler jobs = context.getSystemService(JobScheduler.class);
         if (jobs != null) jobs.cancel(JOB_PERIODIC);
@@ -161,11 +166,37 @@ final class OrbitLiveNotice {
             }
             put(state, "bad", bad);
             put(state, "since", since);
+            put(state, "asOf", System.currentTimeMillis());
             store(context, state);
         } catch (Exception error) {
             // Offline or a bad answer: keep what is shown; the next run reads again.
             Log.w(TAG, "refresh failed: " + error);
         }
+    }
+
+    /** A recent, numeric FCM data message can refresh the notice without opening the WebView. */
+    static synchronized void applyPush(Context context, Map<String, String> data) {
+        OrbitLiveLogic.Push push = OrbitLiveLogic.parsePush(data, System.currentTimeMillis());
+        if (push == null) return;
+        JSONObject state = load(context);
+        if (state.optString("key").isEmpty() || push.asOf + 120_000L < state.optLong("asOf")) return;
+        long shownSince = state.optLong("since");
+        if ("end".equals(push.action)) {
+            if (shownSince != push.since) return;
+            NotificationManagerCompat.from(context).cancel(ID);
+            put(state, "bad", 0); put(state, "since", 0); put(state, "asOf", push.asOf);
+            store(context, state);
+            return;
+        }
+        if (state.optLong("hidden") == push.since || (shownSince > push.since && state.optInt("bad") > 0)) return;
+        JSONObject reading = new JSONObject();
+        put(reading, "bad", push.bad); put(reading, "warn", push.warn);
+        put(reading, "working", push.working); put(reading, "total", push.total);
+        put(reading, "today", push.today); put(reading, "since", push.since);
+        show(context, reading, state.optBoolean("english"), push.bad, 0, push.since, false);
+        put(state, "bad", push.bad); put(state, "since", push.since); put(state, "asOf", push.asOf);
+        store(context, state);
+        schedule(context);
     }
 
     private static final class Answer {
@@ -213,12 +244,18 @@ final class OrbitLiveNotice {
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Notification publicVersion = new NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.mipmap.ic_launcher_foreground)
+            .setContentTitle(LivePrivacy.publicTitle("unknown", english))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build();
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, alert ? ALERTS : CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher_foreground)
             .setContentTitle(OrbitLiveLogic.headline(bad, english))
             .setContentText(OrbitLiveLogic.line(reading.optInt("working"), reading.optInt("total"), reading.optInt("today"), downMinutes, english))
             .setContentIntent(PendingIntent.getActivity(context, 0, open, flags))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setOnlyAlertOnce(!alert)
             .setOngoing(bad > 0);
@@ -227,8 +264,8 @@ final class OrbitLiveNotice {
             Intent check = new Intent(context, OrbitLiveReceiver.class).setAction(CHECK);
             PendingIntent hidden = PendingIntent.getBroadcast(context, 1, hide, flags);
             builder.setWhen(since).setShowWhen(since > 0).setUsesChronometer(since > 0)
-                // Android 16 Live Updates where the system grants it; an ordinary ongoing notification elsewhere.
-                .setRequestPromotedOngoing(true)
+                .setTimeoutAfter(60 * 60 * 1000L)
+                // Ambient outages remain ordinary ongoing notifications.
                 .setDeleteIntent(hidden)
                 .addAction(0, english ? "Check now" : "افحص الآن", PendingIntent.getBroadcast(context, 2, check, flags))
                 .addAction(0, english ? "Hide" : "أخفِ", hidden);

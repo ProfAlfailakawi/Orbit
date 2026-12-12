@@ -10,6 +10,37 @@ final class OrbitLiveLogic {
 
     enum Step { NONE, SHOW, ALERT, RECOVERED, REMOVE }
 
+    static final class Push {
+        final String action;
+        final long since, asOf;
+        final int bad, warn, working, total, today;
+        Push(String action, long since, long asOf, int bad, int warn, int working, int total, int today) {
+            this.action = action; this.since = since; this.asOf = asOf;
+            this.bad = bad; this.warn = warn; this.working = working; this.total = total; this.today = today;
+        }
+    }
+
+    /** Only the numeric, recent, server-observed incident state may reach a system notice. */
+    static Push parsePush(java.util.Map<String, String> data, long now) {
+        if (data == null || !"1".equals(data.get("liveVersion")) || !"incident".equals(data.get("liveKind"))) return null;
+        String action = data.get("liveAction");
+        if (!("start".equals(action) || "update".equals(action) || "end".equals(action))) return null;
+        try {
+            long since = Long.parseLong(data.get("liveKey"));
+            long asOf = Long.parseLong(data.get("liveAsOf"));
+            int bad = Integer.parseInt(data.get("liveBad"));
+            int warn = Integer.parseInt(data.get("liveWarn"));
+            int working = Integer.parseInt(data.get("liveWorking"));
+            int total = Integer.parseInt(data.get("liveTotal"));
+            int today = Integer.parseInt(data.get("liveToday"));
+            if (since <= 0 || since > asOf + 120_000L || asOf < now - 300_000L || asOf > now + 120_000L
+                    || bad < 0 || bad > 10_000 || warn < 0 || warn > 10_000 || working < 0 || working > 10_000
+                    || total < 0 || total > 10_000 || today < 0 || today > 10_000
+                    || (!"end".equals(action) && bad == 0)) return null;
+            return new Push(action, since, asOf, bad, warn, working, total, today);
+        } catch (RuntimeException invalid) { return null; }
+    }
+
     /**
      * previousBad: what the notification last showed (0: nothing up). since: when the server first saw this incident.
      * hiddenSince: the incident the person hid (or swiped away). One sound when programs go down and when all are back.
