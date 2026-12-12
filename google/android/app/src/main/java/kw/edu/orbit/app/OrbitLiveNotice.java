@@ -27,9 +27,8 @@ import org.json.JSONObject;
 import kw.edu.livekit.LivePrivacy;
 
 /**
- * The ongoing notification while a program is down. Android has no Live Activity and this app has no Firebase Cloud
- * Messaging, so the server's last reading is fetched when the app is opened or left and then about every 30 minutes by
- * JobScheduler (free; the system may delay it in Doze). It carries counts and times only.
+ * One ongoing incident notice, updated by a recent numeric FCM data message or the existing periodic check.
+ * Its public lock-screen version stays generic; no program name or free text is accepted from FCM.
  */
 final class OrbitLiveNotice {
 
