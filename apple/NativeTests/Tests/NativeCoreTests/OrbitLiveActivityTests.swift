@@ -62,27 +62,6 @@ final class OrbitLiveActivityTests: XCTestCase {
         XCTAssertEqual(OrbitLive.incident(from: data([.bad]), since: t0)?.name, "P0")
         XCTAssertNil(OrbitLive.incident(from: data([.bad, .bad]), since: t0)?.name)
     }
-}
-
-/// `friendly(english:)`: an action that fails never shows a bare code.
-final class OrbitFriendlyErrorTests: XCTestCase {
-    func testKnownCodesBecomeSentencesInTheScreensLanguage() {
-        XCTAssertEqual(OActionResult(ok: false, code: "busy").friendly(english: false), "الإجراء السابق ما زال يعمل. انتظر لحظة.")
-        XCTAssertEqual(OActionResult(ok: false, code: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
-        XCTAssertEqual(OActionResult(ok: false, code: "NATIVE_REQUEST_FAILED").friendly(english: false), "تعذّر الوصول إلى الصفحة الآن. تحقق من الاتصال وأعد المحاولة.")
-        XCTAssertEqual(OActionResult(ok: false, code: "unauthorized").friendly(english: false), "انتهت الجلسة. ادخل مرة أخرى.")
-    }
-    func testUnknownOrMissingCodeFallsBackToTheGeneralLine() {
-        XCTAssertEqual(OActionResult(ok: false, code: "weird").friendly(english: false), "تعذّر إكمال الإجراء.")
-        XCTAssertEqual(OActionResult(ok: false).friendly(english: true), "Could not complete the action.")
-    }
-    func testThePagesOwnSentenceWinsOnlyInTheScreensLanguage() {
-        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "الرابط مستخدم من قبل.").friendly(english: false), "الرابط مستخدم من قبل.")
-        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "الرابط مستخدم من قبل.").friendly(english: true), "Could not complete the action.")
-        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "NOT_FOUND").friendly(english: false), "تعذّر إكمال الإجراء.")
-        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "Link already used.").friendly(english: true), "Link already used.")
-        XCTAssertEqual(OActionResult(ok: false, code: "not-allowed", message: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
-    }
 
     func testOnlyAFreshReadingDrivesTheCard() {
         let fresh = data([.bad])
@@ -127,5 +106,26 @@ final class OrbitFriendlyErrorTests: XCTestCase {
         XCTAssertFalse(OrbitLivePhrase.headline(bad: 1, recovered: false, english: false).contains("برنامج-سري"))
         XCTAssertFalse(OrbitLivePhrase.spoken(s, stale: false, withName: false).contains("برنامج-سري"))
         XCTAssertTrue(OrbitLivePhrase.spoken(s, stale: false, withName: true).contains("برنامج-سري"))
+    }
+}
+
+/// `friendly(english:)`: an action that fails never shows a bare code.
+final class OrbitFriendlyErrorTests: XCTestCase {
+    func testKnownCodesBecomeSentencesInTheScreensLanguage() {
+        XCTAssertEqual(OActionResult(ok: false, code: "busy").friendly(english: false), "الإجراء السابق ما زال يعمل. انتظر لحظة.")
+        XCTAssertEqual(OActionResult(ok: false, code: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
+        XCTAssertEqual(OActionResult(ok: false, code: "NATIVE_REQUEST_FAILED").friendly(english: false), "تعذّر الوصول إلى الصفحة الآن. تحقق من الاتصال وأعد المحاولة.")
+        XCTAssertEqual(OActionResult(ok: false, code: "unauthorized").friendly(english: false), "انتهت الجلسة. ادخل مرة أخرى.")
+    }
+    func testUnknownOrMissingCodeFallsBackToTheGeneralLine() {
+        XCTAssertEqual(OActionResult(ok: false, code: "weird").friendly(english: false), "تعذّر إكمال الإجراء.")
+        XCTAssertEqual(OActionResult(ok: false).friendly(english: true), "Could not complete the action.")
+    }
+    func testThePagesOwnSentenceWinsOnlyInTheScreensLanguage() {
+        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "الرابط مستخدم من قبل.").friendly(english: false), "الرابط مستخدم من قبل.")
+        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "الرابط مستخدم من قبل.").friendly(english: true), "Could not complete the action.")
+        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "NOT_FOUND").friendly(english: false), "تعذّر إكمال الإجراء.")
+        XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "Link already used.").friendly(english: true), "Link already used.")
+        XCTAssertEqual(OActionResult(ok: false, code: "not-allowed", message: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
     }
 }
