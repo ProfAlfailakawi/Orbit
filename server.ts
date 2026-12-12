@@ -18,7 +18,7 @@ import { validApnsToken } from './src/core/apns.ts';
 import { computeAlertChanges, type PushMessage } from './src/core/alerts.ts';
 import { validLiveActivityToken } from './src/core/liveActivity.ts';
 import { registerLiveRoutes } from './src/server/liveRoutes.ts';
-import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, notifyWhenUnsaved, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, releaseThenNotify, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
 import { createRateGate } from './src/core/rateGate.ts';
 import { applyCert, certDue } from './src/core/certs.ts';
 import { readCertificate } from './src/core/tlsExpiry.ts';
@@ -1212,8 +1212,8 @@ async function startServer() {
       const result = await syncGithubFleet(req.body?.appId);
       await persistenceQueue;
       if (!persistenceHealthy) {
-        await notifyWhenUnsaved(false, () => notifyChanges());
-        await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) });
+        // The lease goes first: the pushes below can take a while, and nothing else should wait for them to start a sync.
+        await releaseThenNotify({ saved: false, healthy: true, release: () => releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) }), notify: () => notifyChanges() });
         return res.status(503).json({ error: 'تعذر حفظ نتيجة الفحص بشكل دائم.' });
       }
       const healthy = result.syncedResults.length > 0 && result.syncedResults.every(item => item.integrity === 'Live');
@@ -1385,22 +1385,25 @@ async function startServer() {
     if (rejection) return res.status(rejection.status).json({ error: rejection.error });
     const lease = await claimGithubSyncLease(false);
     if (!lease.acquired) return res.status(202).json({ skipped: lease.reason, ...('nextDueAt' in lease ? { nextDueAt: lease.nextDueAt } : {}) });
+    let leaseReleased = false;
     try {
       const result = await syncGithubFleet();
       await persistenceQueue;
       const healthy = result.syncedResults.length > 0 && result.syncedResults.every(item => item.integrity === 'Live');
+      // The lease is released before any push goes out (a slow push must not hold the next sync back), and only once.
       // A failed save must not keep the readings from the owner either: they are in memory, and the alerts and the card follow them.
-      await notifyWhenUnsaved(persistenceHealthy, () => notifyChanges());
+      leaseReleased = await releaseThenNotify({ saved: persistenceHealthy, healthy, release: () => releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) }), notify: () => notifyChanges() });
       if (!persistenceHealthy) throw new Error('Firestore state persistence failed');
       // One unreadable repository must not keep the others' news from the owner.
       if (!healthy) await notifyChanges();
       if (!healthy) throw new Error('One or more monitored repositories are unavailable');
+      leaseReleased = true;
       await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}), successful: true });
       await notifyChanges();
       return res.json({ completedAt: new Date().toISOString(), ...result });
     } catch (error) {
       appendAudit('Cloud Scheduler', 'GITHUB_SYNC_FAILED', 'Fleet', error instanceof Error ? error.message.slice(0, 300) : 'unknown error');
-      await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) });
+      if (!leaseReleased) await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) });
       return res.status(503).json({ error: 'Scheduled GitHub check failed' });
     }
   }));

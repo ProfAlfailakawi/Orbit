@@ -10,14 +10,14 @@ import type { AlertMemory, PushMessage } from './alerts.ts';
 import { defaultApnsEnv, sendApns, sendApnsLiveActivity, sendApnsWithFallback, type ApnsEnv, type ApnsSender, type LiveActivitySender } from './apns.ts';
 import type { ProgramRow } from './fleetStatus.ts';
 import {
-  incidentContentState, liveActivityEvent, liveActivityPayload, liveAlert, liveReading, observeIncident, outagesToday, validDeviceKey,
+  incidentContentState, liveActivityEvent, liveActivityPayload, liveAlert, liveReading, observeIncident, outagesToday, soundAllowed, validDeviceKey,
   LIVE_DEVICE_MAX_IDLE_MS, LIVE_REFRESH_AFTER_MS, LIVE_TOKEN_MAX_AGE_MS, MAX_LIVE_DEVICES, MAX_LIVE_TOKENS,
-  type LiveActivityToken, type LiveDevice, type LiveMemory, type LiveRow,
+  type LiveActivityToken, type LiveCalm, type LiveDevice, type LiveMemory, type LiveRow,
 } from './liveActivity.ts';
 
 export interface PushSubscriptionJson { endpoint: string; keys: { p256dh: string; auth: string } }
 /** env: the APNs environment that last accepted this token (absent = the server default). */
-interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv }
+interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv; /** Sound choices of this phone (quiet hours, alert switch), the same ones its card follows. */ calm?: LiveCalm }
 export interface SendResult { sent: number; removed: number }
 /** Limit a send to one device (the welcome message goes only to the device that was just added). */
 export interface SendTarget { nativeToken?: string; endpoint?: string }
@@ -35,7 +35,7 @@ export function validSubscription(value: unknown): value is PushSubscriptionJson
 type WebPushSender = (sub: PushSubscriptionJson, payload: string, options: { TTL: number; urgency: 'high' | 'normal'; timeout: number }) => Promise<unknown>;
 
 export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender; liveActivity?: LiveActivitySender; now?: () => number }) {
-  const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env) => sendApns(token, title, body, data, env));
+  const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env, sound) => sendApns(token, title, body, data, env, sound));
   const liveSender: LiveActivitySender = options.liveActivity || sendApnsLiveActivity;
   const clock = options.now || Date.now;
   const webPushSender: WebPushSender = options.webPush || ((sub, payload, opts) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, opts));
@@ -89,7 +89,9 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     if (known && !stale) return { added: false };
     const others = devices.filter(t => t.token !== token && t.token !== replaces);
     const current = devices.find(t => t.token === token);
-    state.nativeTokens = [current || { token, addedAt: Date.now() }, ...others].slice(0, MAX_SUBSCRIPTIONS);
+    // A new token for the same phone keeps that phone's sound choices.
+    const inherited = devices.find(t => t.token === replaces)?.calm;
+    state.nativeTokens = [current || { token, addedAt: Date.now(), ...(inherited ? { calm: inherited } : {}) }, ...others].slice(0, MAX_SUBSCRIPTIONS);
     await save();
     return { added: !known };
   }
@@ -134,7 +136,8 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       for (const message of messages) {
         try {
           const env = device.env || defaultApnsEnv();
-          const result = await sendApnsWithFallback(apnsSender, device.token, env, message.title, message.body, { kind: String(message.kind || ''), url: String(message.url || '/'), tag: String(message.tag || '') });
+          // Quiet hours and the alert switch take only the sound: the banner still arrives.
+          const result = await sendApnsWithFallback(apnsSender, device.token, env, message.title, message.body, { kind: String(message.kind || ''), url: String(message.url || '/'), tag: String(message.tag || '') }, soundAllowed(device.calm, clock()));
           if (result.sent) {
             sent += 1;
             if (result.env !== env || !device.env) { device.env = result.env; envChanged = true; }
@@ -190,14 +193,42 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   }
 
   /** The push-to-start token (iOS 17.2+), so a card can appear while the app is closed. False: the key is unknown. */
-  async function setStartToken(key: unknown, token: string, english: boolean, names: boolean): Promise<boolean> {
+  async function setStartToken(key: unknown, token: string, english: boolean, names: boolean, calm?: LiveCalm): Promise<boolean> {
     const device = findDevice(key);
     if (!device) return false;
     // A token belongs to one record: an older key of the same phone gives it up.
     for (const d of state.liveDevices!) if (d !== device && d.startToken === token) delete d.startToken;
     if (device.startToken !== token) delete device.env;
     Object.assign(device, { startToken: token, english, names, usedAt: clock() });
+    if (calm) device.calm = calmOrNone(calm);
     await save();
+    return true;
+  }
+
+  /** An empty choice is no choice (the field is dropped, so the sound is allowed again). */
+  /** The same choices for the ordinary notification of the same phone, found by its APNs token. False: the token is not known. */
+  async function setNativeCalm(token: unknown, calm: LiveCalm): Promise<boolean> {
+    const device = (state.nativeTokens || []).find(t => t.token === token);
+    if (!device) return false;
+    const next = calmOrNone(calm);
+    if (JSON.stringify(next) !== JSON.stringify(device.calm)) {
+      if (next) device.calm = next; else delete device.calm;
+      await save();
+    }
+    return true;
+  }
+
+  const calmOrNone = (calm: LiveCalm): LiveCalm | undefined => (calm.quiet || calm.alerts === false ? calm : undefined);
+
+  /** The person changed quiet hours or the alert switch on the phone: the next push honours it. False: the key is unknown. */
+  async function setLiveCalm(key: unknown, calm: LiveCalm): Promise<boolean> {
+    const device = findDevice(key);
+    if (!device) return false;
+    const next = calmOrNone(calm);
+    if (JSON.stringify(next) !== JSON.stringify(device.calm)) {
+      if (next) device.calm = next; else delete device.calm;
+      await save();
+    }
     return true;
   }
   async function removeStartToken(token: string): Promise<void> {
@@ -207,7 +238,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   }
 
   /** The app started a card (or iOS rotated its token). since: when the incident was first seen (ms). Idempotent. */
-  async function registerLiveActivity(token: string, since: number, english: boolean, from: { key?: unknown; names?: boolean } = {}): Promise<void> {
+  async function registerLiveActivity(token: string, since: number, english: boolean, from: { key?: unknown; names?: boolean; calm?: LiveCalm } = {}): Promise<void> {
     const now = clock();
     const device = findDevice(from.key);
     const known = (state.liveActivities || []).find(t => t.token === token);
@@ -218,6 +249,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       ...(device ? { device: device.hash, names: from.names !== false } : {}) }, ...list].slice(0, MAX_LIVE_TOKENS);
     if (device) {
       device.usedAt = now;
+      if (from.calm) device.calm = calmOrNone(from.calm);
       if (state.liveMemory?.incident) device.startedFor = state.liveMemory.incident.since;
     }
     await save();
@@ -277,8 +309,13 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       if (event === 'update' && !changed && !refresh && !options.checked) continue;
       const newlyDown = card.lastBad !== undefined && reading.bad > card.lastBad;
       const important = event === 'end' || options.checked === true || (card.lastBad !== undefined && reading.bad !== card.lastBad);
-      const alert = event === 'end' ? liveAlert('recovered', 0, card.english, sound)
-        : newlyDown ? liveAlert('down', reading.bad, card.english, sound) : undefined;
+      // The person's own choices: quiet hours take the sound away (the words still light the card); a switched-off alert
+      // sends no alert at all (the card still updates).
+      const calm = device?.calm;
+      const cardSound = sound && soundAllowed(calm, now);
+      const alert = calm?.alerts === false ? undefined
+        : event === 'end' ? liveAlert('recovered', 0, card.english, cardSound)
+          : newlyDown ? liveAlert('down', reading.bad, card.english, cardSound) : undefined;
       const contentState = incidentContentState({ counts: reading, since: card.since, english: card.english, recovered: event === 'end', today, name, checked, now });
       const result = await liveSend(card.token, card.env || defaultApnsEnv(), liveActivityPayload(event, contentState, seconds, alert), important ? 10 : 5);
       if (result.sent) {
@@ -306,7 +343,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
         const english = device.english === true;
         const name = device.names === false ? undefined : reading.name;
         const contentState = incidentContentState({ counts: reading, since: incident.since, english, recovered: false, today, name, checked, now });
-        const result = await liveSend(token, device.env || defaultApnsEnv(), liveActivityPayload('start', contentState, seconds, liveAlert('down', reading.bad, english, sound)), 10);
+        const result = await liveSend(token, device.env || defaultApnsEnv(), liveActivityPayload('start', contentState, seconds, liveAlert('down', reading.bad, english, sound && soundAllowed(device.calm, now))), 10);
         if (result.sent) { started += 1; device.env = result.env; }
         else {
           device.startedFor = before;
@@ -338,5 +375,5 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
     registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
-    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, removeStartToken, needsHeartbeat, downNow, liveStatus };
+    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }

@@ -7,7 +7,7 @@ import express from 'express';
 import { createPushService } from '../core/pushService.ts';
 import { classifyApnsAnswer } from '../core/apns.ts';
 import { incidentContentState, liveActivityPayload, liveAlert, observeIncident, outagesToday, LIVE_REFRESH_AFTER_MS, type LiveRow } from '../core/liveActivity.ts';
-import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs, HEARTBEAT_EVERY_MS, notifyWhenUnsaved } from './liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs, HEARTBEAT_EVERY_MS, notifyWhenUnsaved, releaseThenNotify } from './liveTrigger.ts';
 import { registerLiveRoutes } from './liveRoutes.ts';
 
 const CARD = 'ab'.repeat(40), START = 'cd'.repeat(40), NEXT = 'ef'.repeat(40);
@@ -262,10 +262,25 @@ test('server.ts sends the alerts and the card before it gives up on a failed sav
     const from = source.indexOf(route);
     assert.ok(from > -1, route);
     const body = source.slice(from, source.indexOf('\n  app.', from + 10));
-    return { notified: body.indexOf('notifyWhenUnsaved('), gaveUp: Math.min(...['res.status(503)', "throw new Error('Firestore state persistence failed')"].map(t => body.indexOf(t)).filter(n => n > -1)) };
+    return { notified: body.indexOf('releaseThenNotify('), gaveUp: Math.min(...['res.status(503)', "throw new Error('Firestore state persistence failed')"].map(t => body.indexOf(t)).filter(n => n > -1)) };
   };
   for (const route of ["app.post('/api/github/sync'", "app.post('/internal/scheduler/github-sync'"]) {
     const { notified, gaveUp } = give(route);
     assert.ok(notified > -1 && notified < gaveUp, `${route}: notify must come before giving up on an unsaved run`);
   }
+});
+
+test('the sync lease is released before the unsaved readings are announced, and only once (behavioural)', async () => {
+  for (const [saved, healthy, releases, notifies] of [[false, true, 1, 1], [true, false, 1, 0], [false, false, 1, 1], [true, true, 0, 0]] as const) {
+    const order: string[] = [];
+    const released = await releaseThenNotify({ saved, healthy, release: async () => { order.push('release'); }, notify: async () => { order.push('notify'); } });
+    assert.equal(order.filter(x => x === 'release').length, releases, `saved=${saved} healthy=${healthy}`);
+    assert.equal(order.filter(x => x === 'notify').length, notifies);
+    assert.equal(released, releases === 1, 'the caller learns whether it must release again');
+    if (releases && notifies) assert.deepEqual(order, ['release', 'notify'], 'the lease first');
+  }
+  // A slow or failing push never holds the lease or throws.
+  const order: string[] = [];
+  await releaseThenNotify({ saved: false, healthy: true, release: async () => { order.push('release'); }, notify: async () => { throw new Error('apns down'); } });
+  assert.deepEqual(order, ['release']);
 });

@@ -24,10 +24,23 @@ export interface LiveActivityToken {
   /** false: a Focus on this device asked for no program names. */
   names?: boolean;
 }
+/**
+ * What the person chose on the phone about sound (the calm charter's quiet hours and alert switch). Only a time window and a
+ * switch: no name, no place. Absent = nothing chosen = the sound is allowed, as before this existed.
+ */
+export interface LiveCalm {
+  /** Quiet hours as minutes since local midnight (the window may wrap past midnight), and the phone's UTC offset in minutes. */
+  quiet?: { start: number; end: number; offset: number };
+  /** false: the person turned this card's alert off. */
+  alerts?: boolean;
+}
+
 /** An iPhone allowed to talk about its own card without the page: the key's hash, and its push-to-start token. */
 export interface LiveDevice {
   hash: string; addedAt: number; usedAt: number;
   startToken?: string; env?: ApnsEnv; english?: boolean; names?: boolean;
+  /** Sound choices of this phone (quiet hours, alert switch). */
+  calm?: LiveCalm;
   /** `since` of the incident this device already has (or had) a card for: one start per device per incident. */
   startedFor?: number;
 }
@@ -48,6 +61,32 @@ export const LIVE_TOKEN_MAX_AGE_MS = 12 * 3600 * 1000;
 export const LIVE_DEVICE_MAX_IDLE_MS = 90 * 24 * 3600 * 1000;
 export const MAX_LIVE_TOKENS = 10;
 export const MAX_LIVE_DEVICES = 5;
+
+/**
+ * The body fields the app sends (`quiet` «start-end» in minutes, `tz` in minutes, `alerts` «1»/«0»). Anything that does not fit
+ * is ignored, which means «no choice»: never a crash, never a silenced alert by accident. `quiet` empty or «off» clears it.
+ */
+export function parseLiveCalm(body: Record<string, unknown>): LiveCalm {
+  const out: LiveCalm = {};
+  const quiet = typeof body.quiet === 'string' ? /^(\d{1,4})-(\d{1,4})$/.exec(body.quiet) : null;
+  // null, '' and a missing value are no offset (Number() would turn them into 0, which is a real zone).
+  const offset = (typeof body.tz === 'string' && body.tz.trim() !== '') || typeof body.tz === 'number' ? Number(body.tz) : NaN;
+  if (quiet && Number(quiet[1]) < 1440 && Number(quiet[2]) < 1440 && Number(quiet[1]) !== Number(quiet[2])
+    && Number.isInteger(offset) && Math.abs(offset) <= 14 * 60) out.quiet = { start: Number(quiet[1]), end: Number(quiet[2]), offset };
+  if (body.alerts === '0' || body.alerts === false) out.alerts = false;
+  return out;
+}
+
+/** True inside the person's quiet hours (their local clock, from the offset they sent). */
+export function inQuietHours(calm: LiveCalm | undefined, now: number): boolean {
+  const q = calm?.quiet;
+  if (!q) return false;
+  const minute = (((Math.floor(now / 60_000) + q.offset) % 1440) + 1440) % 1440;
+  return q.start < q.end ? minute >= q.start && minute < q.end : minute >= q.start || minute < q.end;
+}
+
+/** Sound at a decisive moment: not in quiet hours, and not switched off. (Words still light the card; only the sound goes.) */
+export const soundAllowed = (calm: LiveCalm | undefined, now: number) => calm?.alerts !== false && !inQuietHours(calm, now);
 
 export const validLiveActivityToken = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32,400}$/i.test(value);
 export const validDeviceKey = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);

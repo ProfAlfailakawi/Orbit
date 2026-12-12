@@ -1,0 +1,1 @@
+../../../LiveActivityKit/Sources/LiveKitPatternViews.swift

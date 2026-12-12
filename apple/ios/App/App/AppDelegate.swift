@@ -46,6 +46,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications,
                                         object: deviceToken)
+        // The server links this phone's ordinary notification to its sound choices (quiet hours, alerts switch) by this token.
+        UserDefaults.standard.set(deviceToken.map { String(format: "%02x", $0) }.joined(), forKey: "orbit.apnsToken")
+        Task { @MainActor in OrbitLiveActivity.resendSettingsSoon() }
     }
 
     func application(_ application: UIApplication,

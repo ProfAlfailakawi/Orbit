@@ -35,7 +35,8 @@ function apnsJwt(): string | null {
 export type ApnsEnv = 'production' | 'sandbox';
 /** status: the HTTP status from APNs (0 when no answer came back). wrongEnv: the token may belong to the other environment. */
 export interface ApnsResult { sent: boolean; dead?: boolean; wrongEnv?: boolean; status?: number; reason?: string }
-export type ApnsSender = (deviceToken: string, title: string, body: string, data: Record<string, string>, env: ApnsEnv) => Promise<ApnsResult>;
+/** sound false: the banner is delivered without the alert sound (quiet hours, or the person's alerts switch off). */
+export type ApnsSender = (deviceToken: string, title: string, body: string, data: Record<string, string>, env: ApnsEnv, sound?: boolean) => Promise<ApnsResult>;
 
 export const defaultApnsEnv = (): ApnsEnv => (process.env.APNS_ENV === 'sandbox' ? 'sandbox' : 'production');
 const otherEnv = (env: ApnsEnv): ApnsEnv => (env === 'sandbox' ? 'production' : 'sandbox');
@@ -58,11 +59,11 @@ export function classifyApnsAnswer(status: number, reason: string): ApnsResult {
  * Sends on the token's remembered environment and, when that host says the token is not its own, once on the other.
  * env: the environment that accepted the token (to remember), dead: forget the token.
  */
-export async function sendApnsWithFallback(sender: ApnsSender, deviceToken: string, env: ApnsEnv, title: string, body: string, data: Record<string, string> = {}): Promise<ApnsResult & { env: ApnsEnv }> {
-  const first = await sender(deviceToken, title, body, data, env);
+export async function sendApnsWithFallback(sender: ApnsSender, deviceToken: string, env: ApnsEnv, title: string, body: string, data: Record<string, string> = {}, sound = true): Promise<ApnsResult & { env: ApnsEnv }> {
+  const first = await sender(deviceToken, title, body, data, env, sound);
   if (first.sent || first.dead || !first.wrongEnv) return { ...first, env };
   const alternate = otherEnv(env);
-  const second = await sender(deviceToken, title, body, data, alternate);
+  const second = await sender(deviceToken, title, body, data, alternate, sound);
   if (second.sent) return { ...second, env: alternate };
   // Both hosts refused the token as not theirs (or the second says it is gone): it will never work.
   if (second.dead || second.wrongEnv) return { ...second, dead: true, env };
@@ -73,9 +74,14 @@ export async function sendApnsWithFallback(sender: ApnsSender, deviceToken: stri
 /** أزرار الإشعار في تطبيق Apple (افتح المدار / برامجك / افحص الآن) تُسجَّل بهذا المعرّف؛ النسخ الأقدم من التطبيق تتجاهله. */
 export const APNS_CATEGORY = 'ORBIT_ALERT';
 
-export function sendApns(deviceToken: string, title: string, body: string, data: Record<string, string> = {}, env: ApnsEnv = defaultApnsEnv()): Promise<ApnsResult> {
+/** The ordinary notification's payload. sound false: the banner, no alert sound. */
+export function ordinaryApnsPayload(title: string, body: string, data: Record<string, string>, sound: boolean): string {
+  return JSON.stringify({ aps: { alert: { title, body }, ...(sound ? { sound: 'default' } : {}), 'thread-id': data.kind || 'orbit', category: APNS_CATEGORY }, ...data });
+}
+
+export function sendApns(deviceToken: string, title: string, body: string, data: Record<string, string> = {}, env: ApnsEnv = defaultApnsEnv(), sound = true): Promise<ApnsResult> {
   const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit';
-  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': data.kind || 'orbit', category: APNS_CATEGORY }, ...data });
+  const payload = ordinaryApnsPayload(title, body, data, sound);
   return postApns(deviceToken, {
     'apns-topic': topic,
     'apns-push-type': 'alert',
