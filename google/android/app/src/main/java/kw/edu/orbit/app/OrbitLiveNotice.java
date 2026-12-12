@@ -235,6 +235,7 @@ final class OrbitLiveNotice {
             Intent check = new Intent(context, OrbitLiveReceiver.class).setAction(CHECK);
             PendingIntent hidden = PendingIntent.getBroadcast(context, 1, hide, flags);
             builder.setWhen(since).setShowWhen(since > 0).setUsesChronometer(since > 0)
+                .setTimeoutAfter(60 * 60 * 1000L)
                 // Ambient outages remain ordinary ongoing notifications.
                 .setDeleteIntent(hidden)
                 .addAction(0, english ? "Check now" : "افحص الآن", PendingIntent.getBroadcast(context, 2, check, flags))
