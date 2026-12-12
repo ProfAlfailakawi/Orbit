@@ -61,14 +61,14 @@ final class OrbitLiveHost: LiveHost {
         let s = activity.content.state
         return ["key": key, "activityId": activity.id, "token": token, "since": String(Int(s.since.timeIntervalSince1970)),
                 "english": String(s.english), "names": String(!OrbitShared.readFocus().hideNames)]
-            .merging(OrbitLiveRules.wire(OrbitCalm.settings)) { a, _ in a }
+            .merging(OrbitCalm.wireBody()) { a, _ in a }
     }
 
     func startRegistration(token: String) -> [String: String]? {
         let focus = OrbitShared.readFocus()
         guard let key = OrbitLiveKey.read(), !focus.quietLockScreen else { return nil }
         return ["key": key, "token": token, "english": String(UserDefaults.standard.bool(forKey: Self.englishKey)), "names": String(!focus.hideNames)]
-            .merging(OrbitLiveRules.wire(OrbitCalm.settings)) { a, _ in a }
+            .merging(OrbitCalm.wireBody()) { a, _ in a }
     }
 
     /// A swipe is a hide of this incident, the same as the button: remembered, counted, and the third one asks.
@@ -90,6 +90,15 @@ enum OrbitCalm {
         set { book.settings = newValue }
     }
     static var hideMemory: LiveHideMemory { book.hideMemory }
+
+    /// This phone's APNs token (the app delegate keeps it), so the server can give the ordinary notification the same sound choices.
+    static var apnsToken: String? { UserDefaults.standard.string(forKey: "orbit.apnsToken") }
+    /// What travels to the server about sound: the window, the offset, the switch, and (when known) this phone's APNs token.
+    static func wireBody() -> [String: String] {
+        var body = OrbitLiveRules.wire(settings)
+        if let token = apnsToken { body["apns"] = token }
+        return body
+    }
 
     static func record(_ event: LiveMetrics.Event) { book.record(event) }
     static func seen(since: Date) { book.seen(since: since) }
@@ -148,10 +157,18 @@ enum OrbitLiveActivity {
         #endif
     }
 
+    /// The APNs token arrives a moment before the web layer tells the server about it: the choices follow a little later.
+    static func resendSettingsSoon() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        Task { try? await Task.sleep(nanoseconds: 10_000_000_000); postSettings() }
+        #endif
+    }
+
     private static func postSettings() {
         #if canImport(ActivityKit)
         guard let key = OrbitLiveKey.read() else { return }
-        var body = OrbitLiveRules.wire(OrbitCalm.settings)
+        var body = OrbitCalm.wireBody()
         body["key"] = key
         Task { _ = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/settings", body) }
         #endif

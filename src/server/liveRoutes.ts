@@ -5,10 +5,11 @@
  */
 import type express from 'express';
 import { createRateGate } from '../core/rateGate.ts';
+import { validApnsToken } from '../core/apns.ts';
 import { parseLiveCalm, validLiveActivityToken } from '../core/liveActivity.ts';
 import type { createPushService } from '../core/pushService.ts';
 
-type Push = Pick<ReturnType<typeof createPushService>, 'useDevice' | 'setLiveCalm' | 'registerLiveActivity' | 'forgetLiveActivity' | 'setStartToken' | 'removeStartToken' | 'revokeLiveDevice' | 'liveStatus'>;
+type Push = Pick<ReturnType<typeof createPushService>, 'useDevice' | 'setLiveCalm' | 'setNativeCalm' | 'registerLiveActivity' | 'forgetLiveActivity' | 'setStartToken' | 'removeStartToken' | 'revokeLiveDevice' | 'liveStatus'>;
 
 export function registerLiveRoutes(app: express.Express, deps: {
   push: Push;
@@ -41,6 +42,10 @@ export function registerLiveRoutes(app: express.Express, deps: {
     });
   /** The sound choices ride along only when the app sent them: an older app sends none and changes nothing. */
   const hasCalm = (body: Record<string, unknown>) => 'quiet' in body || 'alerts' in body;
+  /** The same choices for this phone's ordinary notification (found by its APNs token, which the app sends along). */
+  const nativeToo = async (body: Record<string, unknown>) => {
+    if (validApnsToken(body.apns) && hasCalm(body)) await deps.push.setNativeCalm(body.apns, parseLiveCalm(body));
+  };
   const yes = (value: unknown) => value === true || value === 'true';
   const bad = (res: express.Response) => res.status(400).json({ error: 'INVALID' });
   const unknown = (res: express.Response) => res.status(401).json({ error: 'UNKNOWN_DEVICE' });
@@ -49,6 +54,7 @@ export function registerLiveRoutes(app: express.Express, deps: {
     if (!(await deps.push.useDevice(body.key))) return unknown(res);
     if (!validLiveActivityToken(body.token)) return bad(res);
     await deps.push.registerLiveActivity(body.token, Number(body.since) * 1000, yes(body.english), { key: body.key, names: yes(body.names), ...(hasCalm(body) ? { calm: parseLiveCalm(body) } : {}) });
+    await nativeToo(body);
     return res.json({ registered: true });
   });
   // Knowing the token is the proof: it only ever stops pushes to it.
@@ -60,6 +66,7 @@ export function registerLiveRoutes(app: express.Express, deps: {
     if (!(await deps.push.useDevice(body.key))) return unknown(res);
     if (!validLiveActivityToken(body.token)) return bad(res);
     await deps.push.setStartToken(body.key, body.token, yes(body.english), yes(body.names), hasCalm(body) ? parseLiveCalm(body) : undefined);
+    await nativeToo(body);
     return res.json({ registered: true });
   });
   post('/api/live/start-remove', async (body, res) => {
@@ -69,6 +76,7 @@ export function registerLiveRoutes(app: express.Express, deps: {
   // Quiet hours and the alert switch changed on the phone (nothing else travels).
   post('/api/live/settings', async (body, res) => {
     if (!(await deps.push.setLiveCalm(body.key, parseLiveCalm(body)))) return unknown(res);
+    await nativeToo(body);
     return res.json({ saved: true });
   });
   post('/api/live/revoke', async (body, res) => {

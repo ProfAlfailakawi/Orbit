@@ -76,6 +76,14 @@ enum OrbitCardWords {
     static func kindDetail(english: Bool) -> String {
         pick(english, "تظهر حين يتوقف برنامج، وتختفي حين يعود للعمل.", "Appears when a program stops, and goes when it is back.")
     }
+    static func soundToggle(english: Bool) -> String { pick(english, "صوت عند توقف برنامج", "Sound when a program stops") }
+    static func alertsFooter(english: Bool) -> String {
+        pick(english, "يشمل صوت البطاقة وصوت الإشعار العادي لهذا الجهاز. إن أطفأته تصل الرسائل بصمت. وصول الإشعارات نفسه يُضبط من «التنبيهات» في «الحساب».",
+             "Covers the card's sound and this device's ordinary notification sound. Off, messages still arrive, silently. Whether notifications arrive at all is the \"Alerts\" switch in Account.")
+    }
+    static func quietFooter(english: Bool) -> String {
+        pick(english, "في هذه الساعات تتحدث البطاقة والإشعار العادي بصمت، بلا صوت.", "In these hours the card and the ordinary notification arrive silently, with no sound.")
+    }
     static func settingsRowTitle(english: Bool) -> String { pick(english, "بطاقات شاشة القفل", "Lock Screen cards") }
     static func settingsRowDetail(english: Bool) -> String { pick(english, "أي بطاقة تظهر، وساعات الهدوء", "Which cards, and quiet hours") }
 }
@@ -148,16 +156,40 @@ struct OrbitCalmBook {
         return outcome
     }
 
-    /// The answer to the one question.
+    /// The answer to the one question. «Stop» also switches the card off on the settings page (it reads OFF there, and stays off
+    /// until the person turns it on), so the page never shows a card as on that is not coming back.
     func answer(stop: Bool) {
         askPending = false
         var memory = hideMemory
         memory.answerStop(kind: OrbitCardKinds.incident, stop: stop)
         hideMemory = memory
+        if stop {
+            var s = settings
+            s.setCard(OrbitCardKinds.incident, on: false)
+            settings = s
+        }
+    }
+
+    /// The settings page saved an edit. `cardSwitchSeen`: the card switch as the page last showed it. An edit that did not touch the
+    /// card switch (quiet hours, the sound switch) leaves the stored switch alone, so a «stop» answered meanwhile stands; only the
+    /// switch itself going from off to on takes a «stop» back. Returns the card switch as now stored.
+    @discardableResult
+    func saveEdit(_ edited: LiveCalmSettings, cardSwitchSeen: Bool) -> Bool {
+        var next = edited
+        let before = settings.cardAllowed(kind: OrbitCardKinds.incident)
+        if edited.cardAllowed(kind: OrbitCardKinds.incident) == cardSwitchSeen {
+            next.setCard(OrbitCardKinds.incident, on: before)
+        }
+        let after = next.cardAllowed(kind: OrbitCardKinds.incident)
+        settings = next
+        if !before && after { turnedOn() }
+        return after
     }
 
     /// The control centre turned the card back on: a «stop» once answered is taken back too.
     func turnedOn() {
+        var s = settings
+        if !s.cardAllowed(kind: OrbitCardKinds.incident) { s.setCard(OrbitCardKinds.incident, on: true); settings = s }
         var memory = hideMemory
         guard memory.stopped.contains(OrbitCardKinds.incident) else { return }
         memory.resume(kind: OrbitCardKinds.incident)

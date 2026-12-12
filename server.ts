@@ -18,7 +18,7 @@ import { validApnsToken } from './src/core/apns.ts';
 import { computeAlertChanges, type PushMessage } from './src/core/alerts.ts';
 import { validLiveActivityToken } from './src/core/liveActivity.ts';
 import { registerLiveRoutes } from './src/server/liveRoutes.ts';
-import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, notifyWhenUnsaved, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, releaseThenNotify, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
 import { createRateGate } from './src/core/rateGate.ts';
 import { applyCert, certDue } from './src/core/certs.ts';
 import { readCertificate } from './src/core/tlsExpiry.ts';
@@ -1213,8 +1213,7 @@ async function startServer() {
       await persistenceQueue;
       if (!persistenceHealthy) {
         // The lease goes first: the pushes below can take a while, and nothing else should wait for them to start a sync.
-        await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) });
-        await notifyWhenUnsaved(false, () => notifyChanges());
+        await releaseThenNotify({ saved: false, healthy: true, release: () => releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) }), notify: () => notifyChanges() });
         return res.status(503).json({ error: 'تعذر حفظ نتيجة الفحص بشكل دائم.' });
       }
       const healthy = result.syncedResults.length > 0 && result.syncedResults.every(item => item.integrity === 'Live');
@@ -1392,9 +1391,8 @@ async function startServer() {
       await persistenceQueue;
       const healthy = result.syncedResults.length > 0 && result.syncedResults.every(item => item.integrity === 'Live');
       // The lease is released before any push goes out (a slow push must not hold the next sync back), and only once.
-      if (!persistenceHealthy || !healthy) { leaseReleased = true; await releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) }); }
       // A failed save must not keep the readings from the owner either: they are in memory, and the alerts and the card follow them.
-      await notifyWhenUnsaved(persistenceHealthy, () => notifyChanges());
+      leaseReleased = await releaseThenNotify({ saved: persistenceHealthy, healthy, release: () => releaseGithubSyncLease({ ...(lease.local ? { local: true } : {}) }), notify: () => notifyChanges() });
       if (!persistenceHealthy) throw new Error('Firestore state persistence failed');
       // One unreadable repository must not keep the others' news from the owner.
       if (!healthy) await notifyChanges();

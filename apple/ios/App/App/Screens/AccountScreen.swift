@@ -180,6 +180,9 @@ struct AccountScreen: View {
             }
         } header: {
             Text(ot("التنبيهات", "Alerts"))
+        } footer: {
+            Text(ot("هذا المفتاح يحدد هل تصل الإشعارات إلى هذا الجهاز أصلاً. صوتها وساعات الهدوء وبطاقة شاشة القفل في «بطاقات شاشة القفل» أدناه.",
+                    "This switch decides whether notifications reach this device at all. Their sound, quiet hours and the Lock Screen card are in \"Lock Screen cards\" below."))
         }
     }
 

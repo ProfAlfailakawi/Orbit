@@ -66,6 +66,34 @@ final class OrbitCalmTests: XCTestCase {
         XCTAssertNotNil(OrbitLiveRules.pick(since: t0.addingTimeInterval(9999), hide: b.hideMemory, settings: b.settings).primary)
     }
 
+    func testStopSwitchesTheCardOffOnThePage_andOnlyTheSwitchItselfTakesItBack() {
+        let b = book(defaults())
+        for i in 0..<3 { b.hide(since: t0.addingTimeInterval(Double(i) * 1000)) }
+        b.answer(stop: true)
+        XCTAssertFalse(b.settings.cardAllowed(kind: "incident"), "the page's switch reads OFF after a stop")
+        XCTAssertFalse(OrbitLiveRules.kindOn(hide: b.hideMemory, settings: b.settings))
+        // The page still shows the switch as ON (it was open before the stop). Editing quiet hours must not undo the stop.
+        var edited = LiveCalmSettings()
+        edited.quiet = LiveQuietHours(enabled: true, startMinute: 22 * 60, endMinute: 7 * 60)
+        XCTAssertFalse(b.saveEdit(edited, cardSwitchSeen: true))
+        XCTAssertFalse(OrbitLiveRules.kindOn(hide: b.hideMemory, settings: b.settings), "still stopped")
+        XCTAssertTrue(b.settings.quiet.enabled, "the quiet hours edit was kept")
+        // Turning the card switch on is what takes the stop back.
+        var on = b.settings
+        on.setCard("incident", on: true)
+        XCTAssertTrue(b.saveEdit(on, cardSwitchSeen: false))
+        XCTAssertTrue(OrbitLiveRules.kindOn(hide: b.hideMemory, settings: b.settings))
+        XCTAssertTrue(b.settings.quiet.enabled)
+        // Turning it off by hand also sticks, and an unrelated edit afterwards leaves it off.
+        var off = b.settings
+        off.setCard("incident", on: false)
+        XCTAssertFalse(b.saveEdit(off, cardSwitchSeen: true))
+        var alerts = b.settings
+        alerts.setAlerts("incident", on: false)
+        XCTAssertFalse(b.saveEdit(alerts, cardSwitchSeen: false))
+        XCTAssertFalse(b.settings.alertsAllowed(kind: "incident"))
+    }
+
     func testAHideWithoutACardUsesTheIncidentLastSeen() {
         let b = book(defaults())
         XCTAssertEqual(b.hide(since: nil), .ignored, "nothing seen yet: nothing to hide")

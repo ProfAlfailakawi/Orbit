@@ -69,7 +69,8 @@ export const MAX_LIVE_DEVICES = 5;
 export function parseLiveCalm(body: Record<string, unknown>): LiveCalm {
   const out: LiveCalm = {};
   const quiet = typeof body.quiet === 'string' ? /^(\d{1,4})-(\d{1,4})$/.exec(body.quiet) : null;
-  const offset = Number(body.tz);
+  // null, '' and a missing value are no offset (Number() would turn them into 0, which is a real zone).
+  const offset = (typeof body.tz === 'string' && body.tz.trim() !== '') || typeof body.tz === 'number' ? Number(body.tz) : NaN;
   if (quiet && Number(quiet[1]) < 1440 && Number(quiet[2]) < 1440 && Number(quiet[1]) !== Number(quiet[2])
     && Number.isInteger(offset) && Math.abs(offset) <= 14 * 60) out.quiet = { start: Number(quiet[1]), end: Number(quiet[2]), offset };
   if (body.alerts === '0' || body.alerts === false) out.alerts = false;

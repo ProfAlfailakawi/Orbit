@@ -84,6 +84,17 @@ export async function withinMs<T>(work: Promise<T>, ms: number): Promise<void> {
  * After a sync whose save failed: the readings are still in memory, so the alerts and the Live Activity must still follow them
  * (a failed save used to end the run before they were sent). Never throws; the caller goes on to report the failed save.
  */
+/**
+ * The end of a sync run: when the save failed or a repository was unreadable, the lease goes first (a slow push must not hold the
+ * next sync back), then the unsaved readings are announced. Returns whether the lease was released here, so the caller never releases twice.
+ */
+export async function releaseThenNotify(run: { saved: boolean; healthy: boolean; release: () => Promise<void>; notify: () => Promise<void> }): Promise<boolean> {
+  let released = false;
+  if (!run.saved || !run.healthy) { released = true; await run.release(); }
+  await notifyWhenUnsaved(run.saved, run.notify);
+  return released;
+}
+
 export async function notifyWhenUnsaved(saved: boolean, notify: () => Promise<void>): Promise<void> {
   if (saved) return;
   try { await notify(); } catch { /* notifyChanges logs its own failures */ }

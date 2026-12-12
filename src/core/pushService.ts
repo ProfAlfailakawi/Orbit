@@ -17,7 +17,7 @@ import {
 
 export interface PushSubscriptionJson { endpoint: string; keys: { p256dh: string; auth: string } }
 /** env: the APNs environment that last accepted this token (absent = the server default). */
-interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv }
+interface NativeDevice { token: string; addedAt: number; env?: ApnsEnv; /** Sound choices of this phone (quiet hours, alert switch), the same ones its card follows. */ calm?: LiveCalm }
 export interface SendResult { sent: number; removed: number }
 /** Limit a send to one device (the welcome message goes only to the device that was just added). */
 export interface SendTarget { nativeToken?: string; endpoint?: string }
@@ -35,7 +35,7 @@ export function validSubscription(value: unknown): value is PushSubscriptionJson
 type WebPushSender = (sub: PushSubscriptionJson, payload: string, options: { TTL: number; urgency: 'high' | 'normal'; timeout: number }) => Promise<unknown>;
 
 export function createPushService(options: { firestore: Firestore | null; snapshotPath: string; apns?: ApnsSender; webPush?: WebPushSender; liveActivity?: LiveActivitySender; now?: () => number }) {
-  const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env) => sendApns(token, title, body, data, env));
+  const apnsSender: ApnsSender = options.apns || ((token, title, body, data, env, sound) => sendApns(token, title, body, data, env, sound));
   const liveSender: LiveActivitySender = options.liveActivity || sendApnsLiveActivity;
   const clock = options.now || Date.now;
   const webPushSender: WebPushSender = options.webPush || ((sub, payload, opts) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, opts));
@@ -89,7 +89,9 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     if (known && !stale) return { added: false };
     const others = devices.filter(t => t.token !== token && t.token !== replaces);
     const current = devices.find(t => t.token === token);
-    state.nativeTokens = [current || { token, addedAt: Date.now() }, ...others].slice(0, MAX_SUBSCRIPTIONS);
+    // A new token for the same phone keeps that phone's sound choices.
+    const inherited = devices.find(t => t.token === replaces)?.calm;
+    state.nativeTokens = [current || { token, addedAt: Date.now(), ...(inherited ? { calm: inherited } : {}) }, ...others].slice(0, MAX_SUBSCRIPTIONS);
     await save();
     return { added: !known };
   }
@@ -134,7 +136,8 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       for (const message of messages) {
         try {
           const env = device.env || defaultApnsEnv();
-          const result = await sendApnsWithFallback(apnsSender, device.token, env, message.title, message.body, { kind: String(message.kind || ''), url: String(message.url || '/'), tag: String(message.tag || '') });
+          // Quiet hours and the alert switch take only the sound: the banner still arrives.
+          const result = await sendApnsWithFallback(apnsSender, device.token, env, message.title, message.body, { kind: String(message.kind || ''), url: String(message.url || '/'), tag: String(message.tag || '') }, soundAllowed(device.calm, clock()));
           if (result.sent) {
             sent += 1;
             if (result.env !== env || !device.env) { device.env = result.env; envChanged = true; }
@@ -203,6 +206,18 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   }
 
   /** An empty choice is no choice (the field is dropped, so the sound is allowed again). */
+  /** The same choices for the ordinary notification of the same phone, found by its APNs token. False: the token is not known. */
+  async function setNativeCalm(token: unknown, calm: LiveCalm): Promise<boolean> {
+    const device = (state.nativeTokens || []).find(t => t.token === token);
+    if (!device) return false;
+    const next = calmOrNone(calm);
+    if (JSON.stringify(next) !== JSON.stringify(device.calm)) {
+      if (next) device.calm = next; else delete device.calm;
+      await save();
+    }
+    return true;
+  }
+
   const calmOrNone = (calm: LiveCalm): LiveCalm | undefined => (calm.quiet || calm.alerts === false ? calm : undefined);
 
   /** The person changed quiet hours or the alert switch on the phone: the next push honours it. False: the key is unknown. */
@@ -360,5 +375,5 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
     registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
-    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setLiveCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
+    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }

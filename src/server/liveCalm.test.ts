@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { createPushService } from '../core/pushService.ts';
-import { classifyApnsAnswer } from '../core/apns.ts';
+import { classifyApnsAnswer, ordinaryApnsPayload } from '../core/apns.ts';
 import { inQuietHours, parseLiveCalm, soundAllowed, type LiveRow } from '../core/liveActivity.ts';
 import { registerLiveRoutes } from './liveRoutes.ts';
 
@@ -19,13 +19,14 @@ const NIGHT = Date.UTC(2026, 11, 9, 20), NOON = Date.UTC(2026, 11, 9, 9);
 function service(at: number) {
   const now = { t: at };
   const sent: Array<{ token: string; aps: any; priority: number }> = [];
+  const ordinary: Array<{ token: string; sound?: boolean }> = [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-calm-'));
   const push = createPushService({
     firestore: null, snapshotPath: path.join(dir, 'push.json'), now: () => now.t,
-    apns: async () => ({ sent: false }), webPush: async () => undefined,
+    apns: async (token, _t, _b, _d, _env, sound) => { ordinary.push({ token, sound }); return { sent: true }; }, webPush: async () => undefined,
     liveActivity: async (token, payload, _env, priority) => { sent.push({ token, aps: JSON.parse(payload).aps, priority }); return classifyApnsAnswer(200, ''); },
   });
-  return { push, sent, now };
+  return { push, sent, now, ordinary };
 }
 
 test('quiet hours: a window that wraps midnight, the phone\'s own clock, and nothing when none was chosen', () => {
@@ -121,4 +122,95 @@ test('the settings route needs a known key, takes only the two choices, and regi
     assert.equal((await post('/api/live/start-register', { key, token: START, english: 'false', names: 'true', quiet: '600-700', tz: '0' })).status, 200);
     assert.equal((await post('/api/live/register', { key, activityId: 'A', token: CARD, since: '1', english: 'false', names: 'true', alerts: '0' })).status, 200);
   } finally { server.close(); }
+});
+
+// The ordinary notification (what rings when a program goes down) follows the same choices, for the same phone.
+const PHONE = 'ef'.repeat(32);
+const problem = { kind: 'problem' as const, title: 'أوربت', body: 'برنامج توقف', tag: 't', url: '/' };
+
+test('ordinary notification: quiet hours (wrapping midnight, the phone\'s own clock) send the banner without sound; outside them it sounds', async () => {
+  for (const [at, sound, label] of [[NIGHT, false, '23:00 Kuwait'], [Date.UTC(2026, 11, 9, 3, 30), false, '06:30 Kuwait'], [NOON, true, '12:00 Kuwait']] as const) {
+    const { push, ordinary } = service(at);
+    await push.load();
+    await push.subscribeNative(PHONE);
+    assert.equal(await push.setNativeCalm(PHONE, parseLiveCalm({ quiet: '1320-420', tz: '180' })), true);
+    const result = await push.send([problem]);
+    assert.equal(result.sent, 1, `${label}: still delivered`);
+    assert.equal(ordinary[0].sound, sound, label);
+  }
+  // A different offset moves the window: the same UTC instant is 20:00 in UTC+0, outside a 22:00-07:00 window.
+  const { push, ordinary } = service(NIGHT);
+  await push.load();
+  await push.subscribeNative(PHONE);
+  await push.setNativeCalm(PHONE, parseLiveCalm({ quiet: '1320-420', tz: '0' }));
+  await push.send([problem]);
+  assert.equal(ordinary[0].sound, true);
+});
+
+test('ordinary notification: alerts off means no sound but the banner still arrives; nothing chosen is the sound as today', async () => {
+  const { push, ordinary } = service(NOON);
+  await push.load();
+  await push.subscribeNative(PHONE);
+  await push.send([problem]);
+  assert.equal(ordinary.at(-1)!.sound, true, 'nothing chosen');
+  await push.setNativeCalm(PHONE, parseLiveCalm({ alerts: '0' }));
+  assert.equal((await push.send([problem])).sent, 1);
+  assert.equal(ordinary.at(-1)!.sound, false, 'alerts off');
+  await push.setNativeCalm(PHONE, parseLiveCalm({ alerts: '1' }));
+  await push.send([problem]);
+  assert.equal(ordinary.at(-1)!.sound, true, 'a cleared choice brings the sound back');
+  assert.equal(await push.setNativeCalm('aa'.repeat(32), { alerts: false }), false, 'an unknown token is ignored');
+});
+
+test('ordinary notification: one phone\'s choices do not silence another phone, and a replaced token keeps its phone\'s choices', async () => {
+  const OTHER = '12'.repeat(32), NEW = '34'.repeat(32);
+  const { push, ordinary } = service(NIGHT);
+  await push.load();
+  await push.subscribeNative(PHONE);
+  await push.subscribeNative(OTHER);
+  await push.setNativeCalm(PHONE, parseLiveCalm({ quiet: '1320-420', tz: '180' }));
+  await push.send([problem]);
+  assert.equal(ordinary.find(o => o.token === PHONE)!.sound, false);
+  assert.equal(ordinary.find(o => o.token === OTHER)!.sound, true);
+  ordinary.length = 0;
+  await push.subscribeNative(NEW, PHONE);
+  await push.send([problem], { nativeToken: NEW });
+  assert.equal(ordinary[0].sound, false, 'iOS gave the phone a new token');
+});
+
+test('the APNs payload carries no sound key when silenced, and "default" otherwise', () => {
+  const loud = JSON.parse(ordinaryApnsPayload('t', 'b', { kind: 'problem' }, true)), quiet = JSON.parse(ordinaryApnsPayload('t', 'b', { kind: 'problem' }, false));
+  assert.equal(loud.aps.sound, 'default');
+  assert.equal('sound' in quiet.aps, false);
+  assert.deepEqual(quiet.aps.alert, { title: 't', body: 'b' }, 'the banner is the same');
+  assert.equal(quiet.aps.category, loud.aps.category);
+});
+
+test('the settings route also reaches the phone\'s ordinary notification when the app sends its APNs token', async () => {
+  const { push, ordinary } = service(NIGHT);
+  await push.load();
+  await push.subscribeNative(PHONE);
+  const key = await push.createLiveDevice();
+  const app = express();
+  app.use(express.json());
+  registerLiveRoutes(app, { push, check: async () => undefined, rows: () => [row('a', 'bad')] });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const res = await fetch(base + '/api/live/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, quiet: '1320-420', tz: '180', alerts: '1', apns: PHONE }) });
+    assert.equal(res.status, 200);
+    await push.send([problem]);
+    assert.equal(ordinary.at(-1)!.sound, false, 'quiet hours reached the ordinary push');
+    // An app that sends no token (older) changes nothing for the ordinary push.
+    await fetch(base + '/api/live/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, alerts: '0' }) });
+    await push.send([problem]);
+    assert.equal(ordinary.at(-1)!.sound, false);
+  } finally { server.close(); }
+});
+
+test('tz null or empty is no choice, never offset 0', () => {
+  for (const tz of [null, '', ' ', undefined]) assert.deepEqual(parseLiveCalm({ quiet: '1320-420', tz }), {}, String(tz));
+  assert.deepEqual(parseLiveCalm({ quiet: '1320-420', tz: 0 }), { quiet: { start: 1320, end: 420, offset: 0 } });
+  assert.deepEqual(parseLiveCalm({ quiet: '1320-420', tz: '0' }), { quiet: { start: 1320, end: 420, offset: 0 } });
 });
