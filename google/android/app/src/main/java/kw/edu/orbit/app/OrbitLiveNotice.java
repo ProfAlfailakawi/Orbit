@@ -235,8 +235,7 @@ final class OrbitLiveNotice {
             Intent check = new Intent(context, OrbitLiveReceiver.class).setAction(CHECK);
             PendingIntent hidden = PendingIntent.getBroadcast(context, 1, hide, flags);
             builder.setWhen(since).setShowWhen(since > 0).setUsesChronometer(since > 0)
-                // Android 16 Live Updates where the system grants it; an ordinary ongoing notification elsewhere.
-                .setRequestPromotedOngoing(true)
+                // Ambient outages remain ordinary ongoing notifications.
                 .setDeleteIntent(hidden)
                 .addAction(0, english ? "Check now" : "افحص الآن", PendingIntent.getBroadcast(context, 2, check, flags))
                 .addAction(0, english ? "Hide" : "أخفِ", hidden);
