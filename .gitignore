@@ -18,3 +18,6 @@ scorecard.png
 
 # Swift package build output
 apple/NativeTests/.build/
+
+# Native Firebase config stays in Google Drive, never in Git.
+/google/android/app/google-services.json
