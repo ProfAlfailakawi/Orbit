@@ -56,6 +56,11 @@ final class OrbitNative: ObservableObject {
     private var bag = Set<AnyCancellable>()
 
     var data: OData? { resource.value }
+    /// The reading only while it is the server's fresh answer, never the cached one: the Live Activity is driven by this alone.
+    var freshData: OData? {
+        if case .loaded(let v, let stale, _) = resource.state { return OrbitLive.drivable(v, stale: stale) }
+        return nil
+    }
 
     init() {
         OrbitConfig.install()
@@ -244,7 +249,8 @@ final class OrbitNative: ObservableObject {
                   let o = try? JSONSerialization.jsonObject(with: Data(a.text.utf8)) as? [String: Any],
                   let key = o["key"] as? String, !key.isEmpty else { return }
             OrbitLiveKey.save(key)
-            OrbitLiveActivity.sync(with: d)
+            // The newest fresh reading, not the one held across the request: a newer one may have been adopted meanwhile.
+            if let latest = self.freshData { OrbitLiveActivity.sync(with: latest) }
         }
     }
     private var askingLiveKey = false

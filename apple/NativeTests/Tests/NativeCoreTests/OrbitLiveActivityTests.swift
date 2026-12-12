@@ -83,4 +83,49 @@ final class OrbitFriendlyErrorTests: XCTestCase {
         XCTAssertEqual(OActionResult(ok: false, code: "failed", message: "Link already used.").friendly(english: true), "Link already used.")
         XCTAssertEqual(OActionResult(ok: false, code: "not-allowed", message: "not-allowed").friendly(english: true), "This action is not available from this screen. Open the page and try again.")
     }
+
+    func testOnlyAFreshReadingDrivesTheCard() {
+        let fresh = data([.bad])
+        XCTAssertEqual(OrbitLive.drivable(fresh, stale: false), fresh)
+        // A cached reading (offline, or the refresh still pending) never starts, updates or ends the card.
+        XCTAssertNil(OrbitLive.drivable(fresh, stale: true))
+        XCTAssertNil(OrbitLive.drivable(nil, stale: false))
+    }
+
+    /// The card's words are what the three layouts draw (Lock Screen, Dynamic Island, Watch): every line is one short line,
+    /// Latin digits, in both languages and at the extremes, so none wraps, clips or grows the card.
+    func testCardLinesStayOneShortLineInEveryStateAndLanguage() {
+        let arabicIndic = CharacterSet(charactersIn: "٠١٢٣٤٥٦٧٨٩")
+        for english in [false, true] {
+            for bad in [0, 1, 2, 3, 10, 11, 99] {
+                for (working, total) in [(0, 1), (4, 5), (99, 100)] {
+                    for recovered in [false, true] {
+                        for (today, minutes) in [(nil as Int?, nil as Int?), (0, 1), (2, 14), (99, 75), (3, 2999)] {
+                            var s = OrbitIncidentState(bad: bad, warn: 0, working: working, total: total, since: t0, english: english,
+                                                       recovered: recovered, today: today, name: nil)
+                            if recovered { s.minutes = minutes }
+                            let head = OrbitLivePhrase.headline(bad: s.bad, recovered: s.recovered, english: english)
+                            let second = OrbitLivePhrase.second(s)
+                            let spoken = OrbitLivePhrase.spoken(s, stale: true, withName: false)
+                            for line in [head, second, spoken] {
+                                XCTAssertFalse(line.isEmpty)
+                                XCTAssertFalse(line.contains("\n"), line)
+                                XCTAssertNil(line.rangeOfCharacter(from: arabicIndic), line)
+                            }
+                            XCTAssertLessThanOrEqual(head.count, 26, head)
+                            XCTAssertLessThanOrEqual(second.count, 64, second)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testTheLockScreenAndWatchLinesNeverCarryTheName() {
+        let s = OrbitIncidentState(bad: 1, warn: 0, working: 4, total: 5, since: t0, english: false, recovered: false, today: 1, name: "برنامج-سري")
+        XCTAssertFalse(OrbitLivePhrase.second(s).contains("برنامج-سري"))
+        XCTAssertFalse(OrbitLivePhrase.headline(bad: 1, recovered: false, english: false).contains("برنامج-سري"))
+        XCTAssertFalse(OrbitLivePhrase.spoken(s, stale: false, withName: false).contains("برنامج-سري"))
+        XCTAssertTrue(OrbitLivePhrase.spoken(s, stale: false, withName: true).contains("برنامج-سري"))
+    }
 }
