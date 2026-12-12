@@ -227,6 +227,9 @@ struct OrbitIncidentState: Codable, Hashable {
     var today: Int? = nil
     /// Minutes from the first sighting to the recovery.
     var minutes: Int? = nil
+    /// The real moment the reading showed everything back (the server's run or the app's own end), never a render time. Nil on
+    /// any card that did not come from that event: the «رجع يعمل» moment never plays without it.
+    var recoveredAt: Date? = nil
     /// The one program that is down.
     var name: String? = nil
     /// When the sites were last visited for this card («افحص الآن» or the server's wake-up).

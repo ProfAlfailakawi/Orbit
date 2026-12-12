@@ -58,6 +58,19 @@
 		1A5E00120000000000000002 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00120000000000000001 /* LiveKitCalm.swift */; };
 		1A5E00130000000000000002 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00130000000000000001 /* LiveKitCalmState.swift */; };
 		1A5E00140000000000000002 /* LiveKitControlCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00140000000000000001 /* LiveKitControlCenter.swift */; };
+		1A5E00210000000000000004 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00210000000000000001 /* LiveKitSeasons.swift */; };
+		1A5E00220000000000000004 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00220000000000000001 /* LiveKitCelebration.swift */; };
+		1A5E00230000000000000004 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */; };
+		1A5E00240000000000000004 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00240000000000000001 /* LiveKitPatterns.swift */; };
+		1A5E00250000000000000004 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00250000000000000001 /* LiveKitPatternViews.swift */; };
+		1A5E00210000000000000003 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00210000000000000001 /* LiveKitSeasons.swift */; };
+		1A5E00220000000000000003 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00220000000000000001 /* LiveKitCelebration.swift */; };
+		1A5E00230000000000000003 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */; };
+		1A5E00240000000000000003 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00240000000000000001 /* LiveKitPatterns.swift */; };
+		1A5E00250000000000000003 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00250000000000000001 /* LiveKitPatternViews.swift */; };
+		1A5E00120000000000000003 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00120000000000000001 /* LiveKitCalm.swift */; };
+		1A5E00130000000000000003 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00130000000000000001 /* LiveKitCalmState.swift */; };
+		1A5E00260000000000000003 /* OrbitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00260000000000000001 /* OrbitCelebration.swift */; };
 		1A5E00150000000000000002 /* OrbitCardsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00150000000000000001 /* OrbitCardsScreen.swift */; };
 /* End PBXBuildFile section */
 
@@ -139,6 +152,12 @@
 		1A5E00120000000000000001 /* LiveKitCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalm.swift; path = ../../LiveActivityKit/Sources/LiveKitCalm.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00130000000000000001 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalmState.swift; path = ../../LiveActivityKit/Sources/LiveKitCalmState.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00140000000000000001 /* LiveKitControlCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitControlCenter.swift; path = ../../LiveActivityKit/Sources/LiveKitControlCenter.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00210000000000000001 /* LiveKitSeasons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitSeasons.swift; path = ../../LiveActivityKit/Sources/LiveKitSeasons.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00220000000000000001 /* LiveKitCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebration.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebration.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebrationViews.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebrationViews.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00240000000000000001 /* LiveKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatterns.swift; path = ../../LiveActivityKit/Sources/LiveKitPatterns.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00250000000000000001 /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatternViews.swift; path = ../../LiveActivityKit/Sources/LiveKitPatternViews.swift; sourceTree = SOURCE_ROOT; };
+		1A5E00260000000000000001 /* OrbitCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCelebration.swift; sourceTree = "<group>"; };
 		1A5E00150000000000000001 /* OrbitCardsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCardsScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -290,6 +309,12 @@
 				1A5E00120000000000000001 /* LiveKitCalm.swift */,
 				1A5E00130000000000000001 /* LiveKitCalmState.swift */,
 				1A5E00140000000000000001 /* LiveKitControlCenter.swift */,
+				1A5E00210000000000000001 /* LiveKitSeasons.swift */,
+				1A5E00220000000000000001 /* LiveKitCelebration.swift */,
+				1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */,
+				1A5E00240000000000000001 /* LiveKitPatterns.swift */,
+				1A5E00250000000000000001 /* LiveKitPatternViews.swift */,
+				1A5E00260000000000000001 /* OrbitCelebration.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -410,6 +435,14 @@
 				64E245E7801187BE004EA8BF /* OrbitWidgets.swift in Sources */,
 				1A5E00050000000000000003 /* LiveKitViews.swift in Sources */,
 				1A5E00020000000000000003 /* LiveKitCore.swift in Sources */,
+				1A5E00210000000000000003 /* LiveKitSeasons.swift in Sources */,
+				1A5E00220000000000000003 /* LiveKitCelebration.swift in Sources */,
+				1A5E00230000000000000003 /* LiveKitCelebrationViews.swift in Sources */,
+				1A5E00240000000000000003 /* LiveKitPatterns.swift in Sources */,
+				1A5E00250000000000000003 /* LiveKitPatternViews.swift in Sources */,
+				1A5E00120000000000000003 /* LiveKitCalm.swift in Sources */,
+				1A5E00130000000000000003 /* LiveKitCalmState.swift in Sources */,
+				1A5E00260000000000000003 /* OrbitCelebration.swift in Sources */,
 				BC0F953C07D11F6C6AA0DC24 /* OrbitShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -443,6 +476,11 @@
 				3FF94ACCF34132105FF0F1E2 /* OrbitModels.swift in Sources */,
 				E614E5B6046027E1C6079BF1 /* OrbitNative.swift in Sources */,
 				1A5E00050000000000000002 /* LiveKitViews.swift in Sources */,
+				1A5E00210000000000000004 /* LiveKitSeasons.swift in Sources */,
+				1A5E00220000000000000004 /* LiveKitCelebration.swift in Sources */,
+				1A5E00230000000000000004 /* LiveKitCelebrationViews.swift in Sources */,
+				1A5E00240000000000000004 /* LiveKitPatterns.swift in Sources */,
+				1A5E00250000000000000004 /* LiveKitPatternViews.swift in Sources */,
 				1A5E00040000000000000002 /* LiveKitOutbox.swift in Sources */,
 				1A5E00030000000000000002 /* LiveKitCoordinator.swift in Sources */,
 				1A5E00020000000000000002 /* LiveKitCore.swift in Sources */,
