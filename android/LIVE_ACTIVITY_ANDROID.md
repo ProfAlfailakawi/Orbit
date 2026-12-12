@@ -1,0 +1,5 @@
+# Android live notification — Orbit
+
+The existing incident card is one ongoing notification. The app reads `/api/live/status` on open/close and through its 30-minute `JobService`; Doze can delay a read. Android 16 may promote a qualifying ongoing notification, while older versions show a normal notice. The status text contains counts and elapsed time. The secure lock screen uses the fixed public text “تحديث التطبيق” / “App update”; it contains no program name or incident detail.
+
+`LiveKit` is linked and verified byte-for-byte against Order's source, but native FCM registration and server start/update/end are not connected. No real FCM delivery or Android device rendering was tested. Rolling back the app restores the prior notification; no server change is included in this PR.
