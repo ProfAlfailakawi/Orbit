@@ -7,7 +7,7 @@ import express from 'express';
 import { createPushService } from '../core/pushService.ts';
 import { classifyApnsAnswer } from '../core/apns.ts';
 import { incidentContentState, liveActivityPayload, liveAlert, observeIncident, outagesToday, LIVE_REFRESH_AFTER_MS, type LiveRow } from '../core/liveActivity.ts';
-import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs, HEARTBEAT_EVERY_MS } from './liveTrigger.ts';
+import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, triggerClaimsAllowed, withinMs, HEARTBEAT_EVERY_MS, notifyWhenUnsaved } from './liveTrigger.ts';
 import { registerLiveRoutes } from './liveRoutes.ts';
 
 const CARD = 'ab'.repeat(40), START = 'cd'.repeat(40), NEXT = 'ef'.repeat(40);
@@ -245,4 +245,27 @@ test('the content-state contract file is what the server sends', () => {
   const text = JSON.stringify(contract, null, 2) + '\n';
   if (process.env.UPDATE_CONTRACT) fs.writeFileSync(CONTRACT, text);
   assert.equal(fs.readFileSync(CONTRACT, 'utf8'), text, 'run: UPDATE_CONTRACT=1 npm test');
+});
+
+test('a failed save still lets the alerts and the card follow the reading; a good save leaves that to the caller', async () => {
+  let calls = 0;
+  await notifyWhenUnsaved(false, async () => { calls += 1; });
+  assert.equal(calls, 1);
+  await notifyWhenUnsaved(true, async () => { calls += 1; });
+  assert.equal(calls, 1);
+  await notifyWhenUnsaved(false, async () => { throw new Error('push down'); }); // must not throw
+});
+
+test('server.ts sends the alerts and the card before it gives up on a failed save (both sync routes)', () => {
+  const source = fs.readFileSync(new URL('../../server.ts', import.meta.url), 'utf8');
+  const give = (route: string) => {
+    const from = source.indexOf(route);
+    assert.ok(from > -1, route);
+    const body = source.slice(from, source.indexOf('\n  app.', from + 10));
+    return { notified: body.indexOf('notifyWhenUnsaved('), gaveUp: Math.min(...['res.status(503)', "throw new Error('Firestore state persistence failed')"].map(t => body.indexOf(t)).filter(n => n > -1)) };
+  };
+  for (const route of ["app.post('/api/github/sync'", "app.post('/internal/scheduler/github-sync'"]) {
+    const { notified, gaveUp } = give(route);
+    assert.ok(notified > -1 && notified < gaveUp, `${route}: notify must come before giving up on an unsaved run`);
+  }
 });

@@ -106,6 +106,11 @@ enum OrbitLive {
 
     static func usable(_ d: OData) -> Bool { d.loaded && d.stateError == nil && !d.demo }
 
+    /// Only the server's fresh answer may start, update or end the card. A reading from the offline cache is older than what the
+    /// server may have pushed to the card since, so it never drives it; and a reading held across a request is replaced by the
+    /// newest one (nil when that is cached too).
+    static func drivable(_ latest: OData?, stale: Bool) -> OData? { stale ? nil : latest }
+
     /// «أخفِ» lasts for one incident: a trustworthy reading with nothing down clears it, so the next incident shows again.
     static func clearsHidden(usable: Bool, bad: Int) -> Bool { usable && bad == 0 }
 

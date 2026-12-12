@@ -272,7 +272,7 @@ struct OrbitFocusFilter: SetFocusFilterIntent {
         OrbitShared.writeFocus(f)
         await MainActor.run {
             WidgetCenter.shared.reloadAllTimelines()
-            OrbitLiveActivity.focusChanged(OrbitNative.shared.data)
+            OrbitLiveActivity.focusChanged(OrbitNative.shared.freshData)
         }
         return .result()
     }

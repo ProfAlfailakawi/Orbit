@@ -79,3 +79,12 @@ export async function withinMs<T>(work: Promise<T>, ms: number): Promise<void> {
   try { await Promise.race([work.then(() => undefined, () => undefined), new Promise<void>(r => { timer = setTimeout(r, ms); })]); }
   finally { if (timer) clearTimeout(timer); }
 }
+
+/**
+ * After a sync whose save failed: the readings are still in memory, so the alerts and the Live Activity must still follow them
+ * (a failed save used to end the run before they were sent). Never throws; the caller goes on to report the failed save.
+ */
+export async function notifyWhenUnsaved(saved: boolean, notify: () => Promise<void>): Promise<void> {
+  if (saved) return;
+  try { await notify(); } catch { /* notifyChanges logs its own failures */ }
+}
