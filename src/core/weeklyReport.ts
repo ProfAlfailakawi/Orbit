@@ -73,8 +73,5 @@ export function buildWeeklyDigest(platforms: PlatformRecord[], tokenExpiresAt: s
   if (expiries.length) { lines.push('', '## يقترب موعده'); for (const e of expiries) lines.push(`- ${e.what}: ${when(e.days)}`); }
   if (!noisy.length && !expiries.length) lines.push('', 'أسبوع هادئ: لا مشاكل ولا مواعيد قريبة.');
 
-  const bits = [`${latin(quiet.length)} من ${latin(fleet.length)} برنامجًا بلا مشاكل`];
-  if (recurring[0]) bits.push(`الأكثر تكرارًا: ${recurring[0].name} (${latin(recurring[0].count)} مرات)`);
-  if (expiries[0]) bits.push(`${expiries[0].what} ${when(expiries[0].days)}`);
-  return { text: lines.join('\n'), push: { kind: 'summary', title: 'تقرير أوربت الأسبوعي', body: bits.join(' · ').slice(0, 180), tag: 'orbit-weekly', url: '/' } };
+  return { text: lines.join('\n'), push: { kind: 'summary', title: 'تقرير أوربت الأسبوعي', body: 'تقريرك الأسبوعي جاهز. افتح أوربت.', tag: 'orbit-weekly', url: '/' } };
 }

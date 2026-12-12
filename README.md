@@ -163,3 +163,15 @@ node scripts/verify-demo-entry.mjs http://127.0.0.1:3100
 ---
 
 آخر تحديث للتوثيق: 2026-11-12
+
+## Notification privacy
+
+Regular pushes (iPhone APNs and Web Push) carry only the kind of event and a count, never a program name, error text, path or visitor count; details are read in the app after opening. The `tag` (replaces the previous alert), `url`, `kind` and APNs `thread-id`/`category` are unchanged. The sources are `src/core/alerts.ts` and `src/core/weeklyReport.ts`; the Live Activity is separate.
+
+| Push | Title | Body |
+|---|---|---|
+| New problem in a program | مشكلة جديدة في أحد برامجك | افتح أوربت للتفاصيل. |
+| Program recovered | عاد أحد برامجك للعمل | افتح أوربت للتفاصيل. |
+| More than 3 new problems | أوربت | N برامج فيها مشاكل جديدة. افتح أوربت للتفاصيل. |
+| Weekly report | تقرير أوربت الأسبوعي | تقريرك الأسبوعي جاهز. افتح أوربت. |
+| Welcome / test | أوربت | fixed text, no data |

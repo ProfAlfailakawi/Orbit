@@ -1,12 +1,17 @@
 /** When to tell the owner. Pure: compares what is wrong now with what was wrong last time. */
 import type { ProgramRow } from './fleetStatus.ts';
-import { displayName } from './displayName.ts';
 import { VISITOR_COUNT_SUFFIX } from './sensor.ts';
 
 export interface AlertMemory { initialized: boolean; signatures: Record<string, string> }
 export interface PushMessage { kind: 'problem' | 'recovered' | 'summary'; title: string; body: string; tag: string; url: string }
 
 const MAX_SEPARATE = 3;
+
+/**
+ * Notification privacy: a push shows only the kind of event and a count, never a program name or error text
+ * (the lock screen goes through Apple/Google). Details are read in the app after opening. Tags and urls are unchanged.
+ */
+const OPEN_FOR_DETAILS = 'افتح أوربت للتفاصيل.';
 
 /**
  * What identifies a problem for alerting: its text without visitor counts («(3 زوار)») and with its parts in a fixed order, so one
@@ -31,12 +36,11 @@ export function computeAlertChanges(rows: ProgramRow[], memory: AlertMemory | un
   for (const row of rows) {
     const before = alertSignature(memory.signatures[row.platform.id] ?? '');
     const now = signatures[row.platform.id];
-    const name = displayName(row.platform);
-    if (now && now !== before) problems.push({ kind: 'problem', title: name, body: row.text, tag: 'orbit-' + row.platform.id, url: '/' });
-    else if (!now && before && row.tone !== 'bad' && !row.early) recovered.push({ kind: 'recovered', title: name, body: 'عاد للعمل', tag: 'orbit-' + row.platform.id, url: '/' });
+    if (now && now !== before) problems.push({ kind: 'problem', title: 'مشكلة جديدة في أحد برامجك', body: OPEN_FOR_DETAILS, tag: 'orbit-' + row.platform.id, url: '/' });
+    else if (!now && before && row.tone !== 'bad' && !row.early) recovered.push({ kind: 'recovered', title: 'عاد أحد برامجك للعمل', body: OPEN_FOR_DETAILS, tag: 'orbit-' + row.platform.id, url: '/' });
   }
   const messages = problems.length > MAX_SEPARATE
-    ? [{ kind: 'summary' as const, title: 'أوربت', body: `${problems.length} برامج فيها مشاكل جديدة: ${problems.slice(0, 4).map(m => m.title).join('، ')}…`, tag: 'orbit-summary', url: '/' }]
+    ? [{ kind: 'summary' as const, title: 'أوربت', body: `${problems.length} برامج فيها مشاكل جديدة. ${OPEN_FOR_DETAILS}`, tag: 'orbit-summary', url: '/' }]
     : problems;
   return { messages: [...messages, ...recovered.slice(0, MAX_SEPARATE)], next };
 }

@@ -39,10 +39,12 @@ test('the digest names quiet programs, recurring problems and what expires soon'
   assert.ok(!/قديم جدًا/.test(d.text));
   assert.equal(d.push.kind, 'summary');
   assert.ok(d.push.body.length <= 180);
+  for (const bad of ['خطأ في الدفع', 'شهادة', 'GitHub', '2 من 3', 'prog']) assert.ok(!(d.push.title + d.push.body).includes(bad), bad + ' leaked into the weekly push');
+  assert.deepEqual([d.push.tag, d.push.url], ['orbit-weekly', '/']);
 });
 
 test('a quiet week says so', () => {
   const d = buildWeeklyDigest([prog('a'), prog('b')], null, NOW);
   assert.match(d.text, /أسبوع هادئ/);
-  assert.match(d.push.body, /2 من 2 برنامجًا بلا مشاكل/);
+  assert.equal(d.push.body, 'تقريرك الأسبوعي جاهز. افتح أوربت.');
 });

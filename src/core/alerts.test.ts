@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ordinaryApnsPayload } from './apns.ts';
 import { alertSignature, computeAlertChanges } from './alerts.ts';
 import { applySensor, createSensorHub, parseSensorBody } from './sensor.ts';
 import { buildRows } from './fleetStatus.ts';
@@ -16,10 +17,10 @@ test('the first run only records a baseline: no flood when alerts are first enab
   assert.deepEqual(next, { initialized: true, signatures: { a: 'آخر نشر لم ينجح', b: '' } });
 });
 
-test('a program that gets a new problem is announced once, in English name + Arabic problem', () => {
+test('a program that gets a new problem is announced once, with generic text', () => {
   const memory = { initialized: true, signatures: { a: '', b: '' } };
   const first = computeAlertChanges([row('a', 'bad', 'الموقع لا يستجيب'), row('b', 'ok')], memory);
-  assert.deepEqual(first.messages.map(m => [m.kind, m.title, m.body]), [['problem', 'A', 'الموقع لا يستجيب']]);
+  assert.deepEqual(first.messages.map(m => [m.kind, m.title, m.body]), [['problem', 'مشكلة جديدة في أحد برامجك', 'افتح أوربت للتفاصيل.']]);
   const again = computeAlertChanges([row('a', 'bad', 'الموقع لا يستجيب'), row('b', 'ok')], first.next);
   assert.deepEqual(again.messages, [], 'the same problem is not repeated');
   const changed = computeAlertChanges([row('a', 'bad', 'آخر نشر لم ينجح'), row('b', 'ok')], first.next);
@@ -29,7 +30,7 @@ test('a program that gets a new problem is announced once, in English name + Ara
 test('recovery is announced; a program that is merely unverified is not an alert', () => {
   const memory = { initialized: true, signatures: { a: 'الموقع لا يستجيب', b: '' } };
   const { messages } = computeAlertChanges([row('a', 'ok', 'يعمل'), row('b', 'warn', 'الرصد ناقص')], memory);
-  assert.deepEqual(messages.map(m => [m.kind, m.title, m.body]), [['recovered', 'A', 'عاد للعمل']]);
+  assert.deepEqual(messages.map(m => [m.kind, m.title, m.body]), [['recovered', 'عاد أحد برامجك للعمل', 'افتح أوربت للتفاصيل.']]);
 });
 
 test('a burst of new problems collapses into one summary', () => {
@@ -43,7 +44,7 @@ test('an early warning is announced once like a problem, and clearing it counts 
   const early = (id: string, text: string): ProgramRow => ({ ...row(id, 'warn', text), early: true });
   const memory = { initialized: true, signatures: { a: '' } };
   const first = computeAlertChanges([early('a', 'الموقع يتباطأ')], memory);
-  assert.deepEqual(first.messages.map(m => [m.kind, m.body]), [['problem', 'الموقع يتباطأ']]);
+  assert.deepEqual(first.messages.map(m => [m.kind, m.body]), [['problem', 'افتح أوربت للتفاصيل.']]);
   assert.deepEqual(computeAlertChanges([early('a', 'الموقع يتباطأ')], first.next).messages, []);
   assert.equal(computeAlertChanges([row('a', 'ok', 'يعمل')], first.next).messages[0].kind, 'recovered');
 });
@@ -67,7 +68,7 @@ test('five visitors hitting the same unchanged error send one push, not four', (
     pushes.push(...messages.map(m => m.body)); memory = next;
   }
   assert.equal(pushes.length, 1);
-  assert.match(pushes[0], /x is undefined \(زائران\)/, 'the push still shows the count as it was when it was sent');
+  assert.ok(!/x is undefined|زائر/.test(pushes[0]), 'the push never carries the error text');
 });
 
 test('a genuinely new error, and an error that returns after recovering, still alert', () => {
@@ -85,4 +86,31 @@ test('alert signatures ignore counts in every wording and the order of the parts
   assert.equal(alertSignature('خطأ: x (3 زائر) · خطأ: y (زائر واحد)'), alertSignature('خطأ: y (11 زائرًا) · خطأ: x (زائران)'));
   const old = { initialized: true, signatures: { a: 'خطأ: x (4 زائر)' } }; // saved before this change, raw text with the old wording
   assert.deepEqual(computeAlertChanges([row('a', 'bad', 'خطأ: x (5 زوار)')], old).messages, []);
+});
+
+test('notification privacy: no program name, error text, path or visitor count reaches any push', () => {
+  const secret = 'SECRET-PROG';
+  const rows = ['a', 'b', 'c', 'd', 'e'].map(i => ({ ...row(i, 'bad', 'TypeError: user@mail.com /admin/orders/991 (7 زوار)'), platform: { id: i, codeName: secret, nameAr: secret, isCustomAdded: false } as any }));
+  const memory = { initialized: true, signatures: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].map(i => [i, ''])) };
+  const many = computeAlertChanges(rows, memory).messages;
+  const few = computeAlertChanges(rows.slice(0, 2), memory).messages;
+  const rec = computeAlertChanges(rows.slice(0, 1).map(r => ({ ...r, tone: 'ok' as const, text: 'يعمل' })), { initialized: true, signatures: { a: 'TypeError: boom' } }).messages;
+  for (const m of [...many, ...few, ...rec]) {
+    const shown = m.title + ' ' + m.body;
+    for (const bad of [secret, 'TypeError', 'user@mail.com', '/admin', '991', 'زوار', 'boom']) assert.ok(!shown.includes(bad), `${bad} leaked in: ${shown}`);
+  }
+  assert.deepEqual(few.map(m => [m.tag, m.url, m.kind]), [['orbit-a', '/', 'problem'], ['orbit-b', '/', 'problem']], 'tags/urls unchanged');
+  assert.equal(many.length, 1);
+  assert.equal(many[0].tag, 'orbit-summary');
+  assert.match(many[0].body, /^5 برامج/);
+});
+
+test('the outgoing aps alert and web payload carry only the generic text; thread-id, category and data ids are unchanged', () => {
+  const [m] = computeAlertChanges([{ ...row('a', 'bad', 'خطأ برمجي: x is null'), platform: { id: 'a', codeName: 'CLIENT-NAME', nameAr: 'CLIENT-NAME', isCustomAdded: false } as any }], { initialized: true, signatures: { a: '' } }).messages;
+  const aps = JSON.parse(ordinaryApnsPayload(m.title, m.body, { kind: m.kind, url: m.url, tag: m.tag }, true));
+  assert.equal(aps.aps.alert.title, 'مشكلة جديدة في أحد برامجك');
+  assert.equal(aps.aps['thread-id'], 'problem'); assert.equal(aps.aps.category, 'ORBIT_ALERT');
+  assert.deepEqual([aps.kind, aps.url, aps.tag], ['problem', '/', 'orbit-a']);
+  const web = JSON.stringify(m);
+  assert.ok(!/CLIENT-NAME|x is null/.test(JSON.stringify(aps) + web));
 });
