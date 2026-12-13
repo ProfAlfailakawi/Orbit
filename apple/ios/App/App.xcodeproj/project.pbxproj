@@ -72,6 +72,46 @@
 		1A5E00130000000000000003 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00130000000000000001 /* LiveKitCalmState.swift */; };
 		1A5E00260000000000000003 /* OrbitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00260000000000000001 /* OrbitCelebration.swift */; };
 		1A5E00150000000000000002 /* OrbitCardsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00150000000000000001 /* OrbitCardsScreen.swift */; };
+		B7C0A8E1D20000000000003D /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000001 /* WatchKitSnapshot.swift */; };
+		B7C0A8E1D20000000000003E /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000007 /* WatchKitLink.swift */; };
+		B7C0A8E1D20000000000003F /* OrbitWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000C /* OrbitWrist.swift */; };
+		B7C0A8E1D200000000000040 /* OrbitWatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000015 /* OrbitWatchLink.swift */; };
+		B7C0A8E1D200000000000041 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000001 /* WatchKitSnapshot.swift */; };
+		B7C0A8E1D200000000000042 /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000002 /* WatchKitStore.swift */; };
+		B7C0A8E1D200000000000043 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000003 /* WatchKitWords.swift */; };
+		B7C0A8E1D200000000000044 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000004 /* WatchKitFreshness.swift */; };
+		B7C0A8E1D200000000000045 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000005 /* WatchKitHaptics.swift */; };
+		B7C0A8E1D200000000000046 /* WatchKitHapticPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000006 /* WatchKitHapticPlayer.swift */; };
+		B7C0A8E1D200000000000047 /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000007 /* WatchKitLink.swift */; };
+		B7C0A8E1D200000000000048 /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000008 /* WatchKitPatterns.swift */; };
+		B7C0A8E1D200000000000049 /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000009 /* WatchKitTheme.swift */; };
+		B7C0A8E1D20000000000004A /* WatchKitStateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000A /* WatchKitStateCard.swift */; };
+		B7C0A8E1D20000000000004B /* WatchKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000B /* WatchKitPatternViews.swift */; };
+		B7C0A8E1D20000000000004C /* OrbitWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000C /* OrbitWrist.swift */; };
+		B7C0A8E1D20000000000004D /* OrbitWristText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000D /* OrbitWristText.swift */; };
+		B7C0A8E1D20000000000004E /* OrbitWristCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000E /* OrbitWristCues.swift */; };
+		B7C0A8E1D20000000000004F /* OrbitWristStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000F /* OrbitWristStyle.swift */; };
+		B7C0A8E1D200000000000050 /* OrbitWristSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000010 /* OrbitWristSample.swift */; };
+		B7C0A8E1D200000000000051 /* OrbitWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000011 /* OrbitWatchApp.swift */; };
+		B7C0A8E1D200000000000052 /* OrbitWristViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000012 /* OrbitWristViews.swift */; };
+		B7C0A8E1D200000000000053 /* OrbitWristEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000013 /* OrbitWristEngine.swift */; };
+		B7C0A8E1D200000000000054 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000005 /* WatchKitHaptics.swift */; };
+		B7C0A8E1D200000000000055 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000001 /* WatchKitSnapshot.swift */; };
+		B7C0A8E1D200000000000056 /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000002 /* WatchKitStore.swift */; };
+		B7C0A8E1D200000000000057 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000003 /* WatchKitWords.swift */; };
+		B7C0A8E1D200000000000058 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000004 /* WatchKitFreshness.swift */; };
+		B7C0A8E1D200000000000059 /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000008 /* WatchKitPatterns.swift */; };
+		B7C0A8E1D20000000000005A /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000009 /* WatchKitTheme.swift */; };
+		B7C0A8E1D20000000000005B /* OrbitWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000C /* OrbitWrist.swift */; };
+		B7C0A8E1D20000000000005C /* OrbitWristText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000D /* OrbitWristText.swift */; };
+		B7C0A8E1D20000000000005D /* OrbitWristStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000000F /* OrbitWristStyle.swift */; };
+		B7C0A8E1D20000000000005E /* OrbitWristSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000010 /* OrbitWristSample.swift */; };
+		B7C0A8E1D20000000000005F /* OrbitWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000014 /* OrbitWatchWidgets.swift */; };
+		B7C0A8E1D200000000000060 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000016 /* Assets.xcassets */; };
+		B7C0A8E1D200000000000061 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000001D /* InfoPlist.strings */; };
+		B7C0A8E1D200000000000062 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000001D /* InfoPlist.strings */; };
+		B7C0A8E1D200000000000063 /* OrbitWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D20000000000001F /* OrbitWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B7C0A8E1D200000000000064 /* OrbitWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B7C0A8E1D200000000000020 /* OrbitWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -81,6 +121,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 5ACD572F4C9EBB52C6EC01E2;
 			remoteInfo = OrbitWidgets;
+		};
+		B7C0A8E1D200000000000033 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7C0A8E1D200000000000031;
+			remoteInfo = OrbitWatch;
+		};
+		B7C0A8E1D200000000000034 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7C0A8E1D200000000000032;
+			remoteInfo = OrbitWatchWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -92,6 +146,28 @@
 			dstSubfolderSpec = 13;
 			files = (
 				8D85208A808D546DFD4B4C6E /* OrbitWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D200000000000030 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B7C0A8E1D200000000000063 /* OrbitWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B7C0A8E1D200000000000064 /* OrbitWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -159,6 +235,37 @@
 		1A5E00250000000000000001 /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatternViews.swift; path = ../../LiveActivityKit/Sources/LiveKitPatternViews.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00260000000000000001 /* OrbitCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCelebration.swift; sourceTree = "<group>"; };
 		1A5E00150000000000000001 /* OrbitCardsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCardsScreen.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000001 /* WatchKitSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitSnapshot.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000002 /* WatchKitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStore.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000003 /* WatchKitWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitWords.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000004 /* WatchKitFreshness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitFreshness.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000005 /* WatchKitHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHaptics.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000006 /* WatchKitHapticPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHapticPlayer.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000007 /* WatchKitLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitLink.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000008 /* WatchKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatterns.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000009 /* WatchKitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitTheme.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000A /* WatchKitStateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStateCard.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000B /* WatchKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatternViews.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000C /* OrbitWrist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWrist.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000D /* OrbitWristText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristText.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000E /* OrbitWristCues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristCues.swift; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000000F /* OrbitWristStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristStyle.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000010 /* OrbitWristSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristSample.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000011 /* OrbitWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWatchApp.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000012 /* OrbitWristViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristViews.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000013 /* OrbitWristEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWristEngine.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000014 /* OrbitWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWatchWidgets.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000015 /* OrbitWatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWatchLink.swift; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B7C0A8E1D200000000000019 /* OrbitWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrbitWatch.entitlements; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000001A /* OrbitWatchWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrbitWatchWidgets.entitlements; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000001B /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000001C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000001E /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		B7C0A8E1D20000000000001F /* OrbitWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OrbitWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7C0A8E1D200000000000020 /* OrbitWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OrbitWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -171,6 +278,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D892127B9D87E92B77D0F0A8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -213,6 +334,8 @@
 				26D37BAA277C51B64871F2A2 /* Frameworks */,
 				968B456969C89BEEA25403D1 /* OrbitWidgets */,
 				FC3F4248073A2FA4191910DC /* Shared */,
+				B7C0A8E1D200000000000028 /* Watch */,
+				B7C0A8E1D200000000000023 /* WatchKit */,
 			);
 			sourceTree = "<group>";
 		};
@@ -221,6 +344,8 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				80FDE7490B7D060580A75BDB /* OrbitWidgets.appex */,
+				B7C0A8E1D20000000000001F /* OrbitWatch.app */,
+				B7C0A8E1D200000000000020 /* OrbitWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -250,6 +375,7 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				EC7FF95C733CEED4F1497EF1 /* NativeKit */,
 				9D333768C58B2AFE8F3FACBB /* Screens */,
+				B7C0A8E1D200000000000015 /* OrbitWatchLink.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -320,6 +446,99 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		B7C0A8E1D200000000000021 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D200000000000001 /* WatchKitSnapshot.swift */,
+				B7C0A8E1D200000000000002 /* WatchKitStore.swift */,
+				B7C0A8E1D200000000000003 /* WatchKitWords.swift */,
+				B7C0A8E1D200000000000004 /* WatchKitFreshness.swift */,
+				B7C0A8E1D200000000000005 /* WatchKitHaptics.swift */,
+				B7C0A8E1D200000000000006 /* WatchKitHapticPlayer.swift */,
+				B7C0A8E1D200000000000007 /* WatchKitLink.swift */,
+				B7C0A8E1D200000000000008 /* WatchKitPatterns.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000022 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D200000000000009 /* WatchKitTheme.swift */,
+				B7C0A8E1D20000000000000A /* WatchKitStateCard.swift */,
+				B7C0A8E1D20000000000000B /* WatchKitPatternViews.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000023 /* WatchKit */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D200000000000021 /* Core */,
+				B7C0A8E1D200000000000022 /* Views */,
+			);
+			name = WatchKit;
+			path = ../../WatchKit/Sources;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000024 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D20000000000000C /* OrbitWrist.swift */,
+				B7C0A8E1D20000000000000D /* OrbitWristText.swift */,
+				B7C0A8E1D20000000000000E /* OrbitWristCues.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000025 /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D20000000000000F /* OrbitWristStyle.swift */,
+				B7C0A8E1D200000000000010 /* OrbitWristSample.swift */,
+			);
+			path = Common;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000026 /* Watch App */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D200000000000011 /* OrbitWatchApp.swift */,
+				B7C0A8E1D200000000000012 /* OrbitWristViews.swift */,
+				B7C0A8E1D200000000000013 /* OrbitWristEngine.swift */,
+				B7C0A8E1D200000000000016 /* Assets.xcassets */,
+				B7C0A8E1D20000000000001D /* InfoPlist.strings */,
+				B7C0A8E1D200000000000017 /* Info.plist */,
+				B7C0A8E1D200000000000019 /* OrbitWatch.entitlements */,
+			);
+			name = "Watch App";
+			path = App;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000027 /* Watch Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D200000000000014 /* OrbitWatchWidgets.swift */,
+				B7C0A8E1D200000000000018 /* Info.plist */,
+				B7C0A8E1D20000000000001A /* OrbitWatchWidgets.entitlements */,
+			);
+			name = "Watch Widgets";
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D200000000000028 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				B7C0A8E1D20000000000001E /* README.md */,
+				B7C0A8E1D200000000000024 /* Shared */,
+				B7C0A8E1D200000000000025 /* Common */,
+				B7C0A8E1D200000000000026 /* Watch App */,
+				B7C0A8E1D200000000000027 /* Watch Widgets */,
+			);
+			name = Watch;
+			path = ../../watch;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -331,11 +550,13 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				464F472928E139C58995FD53 /* Embed Foundation Extensions */,
+				B7C0A8E1D200000000000030 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				19D53935B28C303DE3E458E4 /* PBXTargetDependency */,
+				B7C0A8E1D200000000000035 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -360,6 +581,42 @@
 			name = OrbitWidgets;
 			productName = OrbitWidgets;
 			productReference = 80FDE7490B7D060580A75BDB /* OrbitWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B7C0A8E1D200000000000031 /* OrbitWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7C0A8E1D200000000000037 /* Build configuration list for PBXNativeTarget "OrbitWatch" */;
+			buildPhases = (
+				B7C0A8E1D200000000000029 /* Sources */,
+				B7C0A8E1D20000000000002A /* Frameworks */,
+				B7C0A8E1D20000000000002B /* Resources */,
+				B7C0A8E1D20000000000002C /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B7C0A8E1D200000000000036 /* PBXTargetDependency */,
+			);
+			name = OrbitWatch;
+			productName = OrbitWatch;
+			productReference = B7C0A8E1D20000000000001F /* OrbitWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B7C0A8E1D200000000000032 /* OrbitWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7C0A8E1D200000000000038 /* Build configuration list for PBXNativeTarget "OrbitWatchWidgets" */;
+			buildPhases = (
+				B7C0A8E1D20000000000002D /* Sources */,
+				B7C0A8E1D20000000000002E /* Frameworks */,
+				B7C0A8E1D20000000000002F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OrbitWatchWidgets;
+			productName = OrbitWatchWidgets;
+			productReference = B7C0A8E1D200000000000020 /* OrbitWatchWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -397,6 +654,8 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				5ACD572F4C9EBB52C6EC01E2 /* OrbitWidgets */,
+				B7C0A8E1D200000000000031 /* OrbitWatch */,
+				B7C0A8E1D200000000000032 /* OrbitWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -421,6 +680,23 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7C0A8E1D200000000000060 /* Assets.xcassets in Resources */,
+				B7C0A8E1D200000000000061 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7C0A8E1D200000000000062 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -493,6 +769,55 @@
 				152D69F6BA5AA7D403FE823B /* OrbitShared.swift in Sources */,
 				EE092C4F745E82A717BD6EAF /* KitSystem.swift in Sources */,
 				E16E730A42D06CBBAB1FA8E7 /* OrbitBriefingBuild.swift in Sources */,
+				B7C0A8E1D20000000000003D /* WatchKitSnapshot.swift in Sources */,
+				B7C0A8E1D20000000000003E /* WatchKitLink.swift in Sources */,
+				B7C0A8E1D20000000000003F /* OrbitWrist.swift in Sources */,
+				B7C0A8E1D200000000000040 /* OrbitWatchLink.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D200000000000029 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7C0A8E1D200000000000041 /* WatchKitSnapshot.swift in Sources */,
+				B7C0A8E1D200000000000042 /* WatchKitStore.swift in Sources */,
+				B7C0A8E1D200000000000043 /* WatchKitWords.swift in Sources */,
+				B7C0A8E1D200000000000044 /* WatchKitFreshness.swift in Sources */,
+				B7C0A8E1D200000000000045 /* WatchKitHaptics.swift in Sources */,
+				B7C0A8E1D200000000000046 /* WatchKitHapticPlayer.swift in Sources */,
+				B7C0A8E1D200000000000047 /* WatchKitLink.swift in Sources */,
+				B7C0A8E1D200000000000048 /* WatchKitPatterns.swift in Sources */,
+				B7C0A8E1D200000000000049 /* WatchKitTheme.swift in Sources */,
+				B7C0A8E1D20000000000004A /* WatchKitStateCard.swift in Sources */,
+				B7C0A8E1D20000000000004B /* WatchKitPatternViews.swift in Sources */,
+				B7C0A8E1D20000000000004C /* OrbitWrist.swift in Sources */,
+				B7C0A8E1D20000000000004D /* OrbitWristText.swift in Sources */,
+				B7C0A8E1D20000000000004E /* OrbitWristCues.swift in Sources */,
+				B7C0A8E1D20000000000004F /* OrbitWristStyle.swift in Sources */,
+				B7C0A8E1D200000000000050 /* OrbitWristSample.swift in Sources */,
+				B7C0A8E1D200000000000051 /* OrbitWatchApp.swift in Sources */,
+				B7C0A8E1D200000000000052 /* OrbitWristViews.swift in Sources */,
+				B7C0A8E1D200000000000053 /* OrbitWristEngine.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7C0A8E1D20000000000002D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B7C0A8E1D200000000000054 /* WatchKitHaptics.swift in Sources */,
+				B7C0A8E1D200000000000055 /* WatchKitSnapshot.swift in Sources */,
+				B7C0A8E1D200000000000056 /* WatchKitStore.swift in Sources */,
+				B7C0A8E1D200000000000057 /* WatchKitWords.swift in Sources */,
+				B7C0A8E1D200000000000058 /* WatchKitFreshness.swift in Sources */,
+				B7C0A8E1D200000000000059 /* WatchKitPatterns.swift in Sources */,
+				B7C0A8E1D20000000000005A /* WatchKitTheme.swift in Sources */,
+				B7C0A8E1D20000000000005B /* OrbitWrist.swift in Sources */,
+				B7C0A8E1D20000000000005C /* OrbitWristText.swift in Sources */,
+				B7C0A8E1D20000000000005D /* OrbitWristStyle.swift in Sources */,
+				B7C0A8E1D20000000000005E /* OrbitWristSample.swift in Sources */,
+				B7C0A8E1D20000000000005F /* OrbitWatchWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -504,6 +829,16 @@
 			name = OrbitWidgets;
 			target = 5ACD572F4C9EBB52C6EC01E2 /* OrbitWidgets */;
 			targetProxy = 38D1F00627D7B29FED4DC602 /* PBXContainerItemProxy */;
+		};
+		B7C0A8E1D200000000000035 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7C0A8E1D200000000000031 /* OrbitWatch */;
+			targetProxy = B7C0A8E1D200000000000033 /* PBXContainerItemProxy */;
+		};
+		B7C0A8E1D200000000000036 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7C0A8E1D200000000000032 /* OrbitWatchWidgets */;
+			targetProxy = B7C0A8E1D200000000000034 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -530,6 +865,15 @@
 				5A1A0E0A5C0000000000A002 /* ar */,
 			);
 			name = AppShortcuts.strings;
+			sourceTree = "<group>";
+		};
+		B7C0A8E1D20000000000001D /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B7C0A8E1D20000000000001B /* ar */,
+				B7C0A8E1D20000000000001C /* en */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -751,6 +1095,114 @@
 			};
 			name = Release;
 		};
+		B7C0A8E1D200000000000039 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/OrbitWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		B7C0A8E1D20000000000003A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/OrbitWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		B7C0A8E1D20000000000003B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/OrbitWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		B7C0A8E1D20000000000003C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/OrbitWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -777,6 +1229,24 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7C0A8E1D200000000000037 /* Build configuration list for PBXNativeTarget "OrbitWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7C0A8E1D200000000000039 /* Debug */,
+				B7C0A8E1D20000000000003A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7C0A8E1D200000000000038 /* Build configuration list for PBXNativeTarget "OrbitWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7C0A8E1D20000000000003B /* Debug */,
+				B7C0A8E1D20000000000003C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

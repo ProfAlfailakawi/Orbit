@@ -139,6 +139,7 @@ final class OrbitNative: ObservableObject {
     private func publishSystem(_ d: OData) {
         OrbitLiveActivity.sync(with: d)
         ensureLiveKey(then: d)
+        OrbitWatchLink.shared.readingChanged(d)
         if let b = OrbitBriefingBuild.make(from: d), !OrbitSpotlight.sameReading(b, lastBriefing) {
             lastBriefing = b
             OrbitShared.writeBriefing(b)
@@ -171,6 +172,7 @@ final class OrbitNative: ObservableObject {
 
     private func clearSystem() {
         OrbitLiveActivity.signOut()
+        OrbitWatchLink.shared.signedOut()
         lastBriefing = nil
         lastSpotlight = []
         OrbitShared.clear()

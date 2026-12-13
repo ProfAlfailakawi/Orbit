@@ -15,6 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         OrbitIntentRouter.checkNow = { await OrbitLiveActivity.checkNow() }
         // A push-to-start or a rotated token launches the app in the background: listen from the first moment.
         OrbitLiveActivity.start()
+        // The Apple Watch may have woken the app only to ask for the reading: answer from the first moment.
+        Task { @MainActor in OrbitWatchLink.shared.activate() }
         // Override point for customization after application launch.
         return true
     }
