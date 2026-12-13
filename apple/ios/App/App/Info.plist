@@ -109,6 +109,7 @@
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.dralfailakawi.orbit.screen</string>
+		<string>com.dralfailakawi.orbit.watch.open</string>
 	</array>
 	<key>OrbitSharedKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)com.dralfailakawi.orbit.shared</string>

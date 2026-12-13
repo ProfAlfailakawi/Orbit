@@ -11,7 +11,9 @@ let package = Package(
     targets: [
         .target(name: "NativeKit", path: "Sources/NativeKit"),
         .target(name: "OrbitLogic", path: "Sources/OrbitLogic"),
-        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "OrbitLogic"], path: "Tests/NativeCoreTests",
+        // What the iPhone hands the Apple Watch and what the watch makes of it (apple/WatchKit/Sources/Core with apple/watch/Shared).
+        .target(name: "WatchLogic", path: "Sources/WatchLogic"),
+        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "OrbitLogic", "WatchLogic"], path: "Tests/NativeCoreTests",
                     exclude: ["orbit-live-contract.json"]),
     ]
 )

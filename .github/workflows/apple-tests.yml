@@ -1,6 +1,6 @@
 name: Apple native tests
 
-# The Swift tests of the app's logic, the Live Activity contract with the server, and the shared kit. Public repository:
+# The Swift tests of the app's logic, the Live Activity contract with the server, and the shared kits (Live Activity, Apple Watch). Public repository:
 # standard macOS runners are free.
 on:
   pull_request:
@@ -26,3 +26,7 @@ jobs:
         run: swift test --package-path apple/NativeTests
       - name: Shared kit
         run: swift test --package-path apple/LiveActivityKit
+      - name: Shared Apple Watch kit is unchanged
+        run: node apple/WatchKit/verify.mjs
+      - name: Shared Apple Watch kit
+        run: swift test --package-path apple/WatchKit
