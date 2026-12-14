@@ -15,7 +15,7 @@ struct OrbitWristCue: Equatable {
 enum OrbitWristCues {
     /// The owner has not chosen Orbit's quiet hours (§9, decision 6): the kit's family default (22:00-07:00) stands.
     /// A night-time outage then taps nothing; the iPhone's own alert is unchanged. One line to change when he decides.
-    static let quietHours: WatchQuietHours = .standard
+    static var quietHours: WatchQuietHours { .chosen() }
     /// A fact older than this is not news: the reading must be this fresh, and the moment this recent.
     static let freshFor: TimeInterval = 30 * 60
 

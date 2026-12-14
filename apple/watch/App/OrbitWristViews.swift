@@ -60,6 +60,7 @@ private struct StatusPage: View {
                         WatchKitStateCard(symbol: OrbitWristStyle.symbol(for: day), lines: lines)
                     }
                 }
+                WatchKitQuietHoursLink(arabic: text.kit.arabic)
             }
             .padding(.horizontal, 2)
         }
