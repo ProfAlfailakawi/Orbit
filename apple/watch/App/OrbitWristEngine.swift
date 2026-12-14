@@ -49,7 +49,7 @@ final class OrbitWristHandoff: ObservableObject {
 /// «افحص الآن»: opens the app and offers the iPhone its own check (the watch itself makes no call).
 struct CheckOnPhoneIntent: AppIntent {
     static let title: LocalizedStringResource = "افحص الآن · Check now"
-    static let description = IntentDescription("يطلب من الآيفون فحص برامجك الآن. · Asks your iPhone to check your programs now.")
+    static let description = IntentDescription("يطلب من التطبيق المقترن فحص برامجك الآن. · Asks the paired app to check your programs now.")
     static let openAppWhenRun = true
 
     @MainActor
