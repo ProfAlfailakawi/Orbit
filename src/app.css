@@ -1115,15 +1115,15 @@ html:not([data-theme="dark"]) .rewind.is-back { background: rgba(10, 111, 92, .0
 .orbit.is-rewound .ring, .orbit.is-rewound .sat-in { animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) { .rewind, .rewind-track input::-webkit-slider-thumb, .orbit.is-rewound .sat-dot { transition: none; } }
 
-/* ═══ iPhone Duo, rules v1.0 (2026-12-11). Everything below is Duo only; no other device changes. ═══ */
+/* ═══ iPhone Duo, rules v1.0 (2026-12-11). Native-shell replacement uses explicit shell markers; remaining layout rules stay Duo-only. ═══ */
 /* ق11/ق12: where the Apple shell offers the actions itself (the side rail, or the split view of a shell that says so),
-   the page drops its own top bar. Alerts, theme, passkeys and sign-out open from the native «الحساب» (DuoViews.tsx). */
-html[data-device="duo"][data-native-shell="tabs"][data-duo-rail], html[data-device="duo"][data-native-shell="split"][data-duo-tools] { --bar-h: 0px; --dock-h: 0px; }
-html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .bar, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .bar { display: none; }
-html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .shell, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .shell { padding-bottom: 0; }
+   the page drops its own top bar regardless of the webview's device-size guess. Alerts, theme, passkeys and sign-out open from the native «الحساب» (DuoViews.tsx). */
+html[data-native-shell="tabs"][data-duo-rail], html[data-native-shell="split"][data-duo-tools] { --bar-h: 0px; --dock-h: 0px; }
+html[data-native-shell="tabs"][data-duo-rail] .bar, html[data-native-shell="split"][data-duo-tools] .bar { display: none; }
+html[data-native-shell="tabs"][data-duo-rail] .shell, html[data-native-shell="split"][data-duo-tools] .shell { padding-bottom: 0; }
 /* «إضافة برنامج» is already the rail's «+». */
-html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .btn-add-program, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .btn-add-program { display: none; }
-html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .duo-stand-actions .btn-primary, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .duo-stand-actions .btn-primary { display: none; }
+html[data-native-shell="tabs"][data-duo-rail] .btn-add-program, html[data-native-shell="split"][data-duo-tools] .btn-add-program { display: none; }
+html[data-native-shell="tabs"][data-duo-rail] .duo-stand-actions .btn-primary, html[data-native-shell="split"][data-duo-tools] .duo-stand-actions .btn-primary { display: none; }
 .duo-account .btn { width: 100%; }
 
 /* «كتاب مفتوح»: in the book the chosen program gets its own page (see, then act) beside the list. */

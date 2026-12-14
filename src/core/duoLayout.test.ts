@@ -66,8 +66,9 @@ test('Duo round 2: the laptop dock for short landscape stays as it was', () => {
 
 test('Duo native toolbar replaces the page refresh and add controls', () => {
   const css = read('src/app.css');
-  const nativeControls = 'html[data-device="duo"][data-native-shell="tabs"][data-duo-rail]';
-  const splitControls = 'html[data-device="duo"][data-native-shell="split"][data-duo-tools]';
+  // The shell markers are authoritative even when the webview's device-size heuristic says "other".
+  const nativeControls = 'html[data-native-shell="tabs"][data-duo-rail]';
+  const splitControls = 'html[data-native-shell="split"][data-duo-tools]';
   for (const child of ['.bar', '.btn-add-program', '.duo-stand-actions .btn-primary']) {
     assert.ok(css.includes(`${nativeControls} ${child}, ${splitControls} ${child} { display: none; }`), `${child} must be hidden wherever the native toolbar replaces it`);
   }
