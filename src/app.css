@@ -1123,6 +1123,7 @@ html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .bar, html[data
 html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .shell, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .shell { padding-bottom: 0; }
 /* «إضافة برنامج» is already the rail's «+». */
 html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .btn-add-program, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .btn-add-program { display: none; }
+html[data-device="duo"][data-native-shell="tabs"][data-duo-rail] .duo-stand-actions .btn-primary, html[data-device="duo"][data-native-shell="split"][data-duo-tools] .duo-stand-actions .btn-primary { display: none; }
 .duo-account .btn { width: 100%; }
 
 /* «كتاب مفتوح»: in the book the chosen program gets its own page (see, then act) beside the list. */
