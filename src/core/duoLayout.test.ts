@@ -64,6 +64,15 @@ test('Duo round 2: the laptop dock for short landscape stays as it was', () => {
   assert.ok(preludes(read('src/app.css')).includes('screen and (max-height:420px) and (min-width:560px)'));
 });
 
+test('Duo native toolbar replaces the page refresh and add controls', () => {
+  const css = read('src/app.css');
+  const nativeControls = 'html[data-device="duo"][data-native-shell="tabs"][data-duo-rail]';
+  const splitControls = 'html[data-device="duo"][data-native-shell="split"][data-duo-tools]';
+  for (const child of ['.bar', '.btn-add-program', '.duo-stand-actions .btn-primary']) {
+    assert.ok(css.includes(`${nativeControls} ${child}, ${splitControls} ${child} { display: none; }`), `${child} must be hidden wherever the native toolbar replaces it`);
+  }
+});
+
 // Widget corner (round 4): ONE reserved zone as CSS variables, evaluated for real in every file that carries it.
 // Only the app stylesheet carries the zone: it is switched on by these window-size queries AND html[data-device="duo"] (see the
 // reset test below). The static pages have no device markers, so they carry no zone at all.
