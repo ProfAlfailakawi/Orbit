@@ -14,9 +14,8 @@ import type { ThemePref } from '../lib/theme';
 import { ThemeSegmented } from './ThemeControl';
 import { Icon } from './Mark';
 
-/** True when the native chrome already offers the top bar's everyday actions (the same gate as in app.css). */
+/** True when the native shell explicitly says it is showing the page's everyday actions. */
 export function pageBarIsReplaced(root: HTMLElement = document.documentElement): boolean {
-  if (root.dataset.device !== 'duo') return false;
   const shell = root.dataset.nativeShell;
   return (shell === 'tabs' && root.hasAttribute('data-duo-rail')) || (shell === 'split' && root.hasAttribute('data-duo-tools'));
 }
