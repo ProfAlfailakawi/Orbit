@@ -182,7 +182,6 @@ public sealed partial class MainWindow : Window
         AppNav.FooterMenuItems.Add(new NavigationViewItem { Content = "فتح في المتصفح", Tag = "__browser", Icon = new SymbolIcon(Symbol.Globe) });
         AppNav.FooterMenuItems.Add(new NavigationViewItem { Content = "حول التطبيق", Tag = "__about", Icon = new SymbolIcon(Symbol.Help) });
     }
-    }
 
     private void AddKeyboardShortcuts()
     {
