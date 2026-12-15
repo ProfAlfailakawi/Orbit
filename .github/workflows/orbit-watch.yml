@@ -1,11 +1,9 @@
-name: ORBIT frequent site watch
+name: ORBIT five-minute site watch
 
 on:
   schedule:
-    # Once a month: the 1st at 06:30 Kuwait time (03:30 UTC). Reduced from daily on purpose to keep runs
-    # (and the Cloud Run / Firestore work each one triggers) to a minimum. Opening the page and the owner's
-    # «تحديث» button run the same check on demand. src/core/fleetStatus.ts WATCH_STALE_MINUTES follows this schedule.
-    - cron: '30 3 1 * *'
+    # Public repositories use GitHub-hosted standard runners at no charge.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -14,20 +12,24 @@ permissions:
 
 concurrency:
   group: orbit-site-watch
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
-      - name: Ask ORBIT to visit every program's website
+      - name: Check every program's website on the free GitHub runner
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           SCHEDULER_SERVICE_ACCOUNT: ${{ vars.ORBIT_SCHEDULER_SERVICE_ACCOUNT }}
@@ -38,9 +40,5 @@ jobs:
           TOKEN="$(gcloud auth print-identity-token \
             --impersonate-service-account="$SCHEDULER_SERVICE_ACCOUNT" \
             --audiences="$SERVICE_URL" --include-email)"
-          RESPONSE="$(curl --fail --silent --show-error --max-time 180 \
-            -X POST -H "Authorization: Bearer $TOKEN" \
-            "$SERVICE_URL/internal/scheduler/watch")"
+          ORBIT_URL="$SERVICE_URL" ORBIT_TOKEN="$TOKEN" node --experimental-strip-types scripts/orbit-watch-runner.mjs
           unset TOKEN
-          printf '%s' "$RESPONSE" | jq -e '(.completedAt != null)' >/dev/null
-          printf '%s\n' "$RESPONSE" | jq -c '{completedAt, checked, problems, withoutSite, skipped}'
