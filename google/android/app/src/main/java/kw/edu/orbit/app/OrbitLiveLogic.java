@@ -8,6 +8,9 @@ final class OrbitLiveLogic {
 
     private OrbitLiveLogic() {}
 
+    /** Missing/expired web authentication is not the same as the user's explicit sign-out action. */
+    static boolean shouldRevokeDeviceKey(String answer) { return "signed-out".equals(answer); }
+
     enum Step { NONE, SHOW, ALERT, RECOVERED, REMOVE }
 
     static final class Push {

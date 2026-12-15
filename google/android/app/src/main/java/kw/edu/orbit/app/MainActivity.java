@@ -57,19 +57,24 @@ public class MainActivity extends BridgeActivity {
         if (url == null || !APP_LINK_HOST.equalsIgnoreCase(Uri.parse(url).getHost())) { noticeAsking = false; return; }
         android.content.Context app = getApplicationContext();
         boolean haveKey = OrbitLiveNotice.hasKey(app);
+        // The WebView session may disappear when the process stops; that alone must not revoke background notifications.
         webView.evaluateJavascript("(function(){try{var s=window.sessionStorage;var demo=/^demo_[0-9a-f]{64}$/.test(String(s.getItem('orbit.demo.session')||''));"
             + "var t=s.getItem('orbit.operator.session');var h=t?{Authorization:'Bearer '+t}:{};var en=(document.documentElement.lang||'ar').indexOf('en')===0;"
             + "if(demo){window.__orbitLive='demo';return}"
             + "fetch('/api/auth/session',{headers:h,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(a){"
-            + "if(!a.authenticated){window.__orbitLive='out';return}"
+            + "if(!a.authenticated){var x=false;try{x=localStorage.getItem('orbit.live.explicit-signout')==='1'}catch(e){};window.__orbitLive=x?'signed-out':'out';return}"
             + (haveKey || !onScreen ? "window.__orbitLive=en?'in-en':'in-ar';" :
                "return fetch('/api/push/live-device',{method:'POST',headers:h,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(k){window.__orbitLive=(en?'in-en ':'in-ar ')+(k&&k.key||'')})")
             + "}).catch(function(){window.__orbitLive='unknown'})}catch(e){window.__orbitLive='unknown'}})()", null);
         webView.postDelayed(() -> webView.evaluateJavascript("(function(){var v=window.__orbitLive||'';delete window.__orbitLive;return v})()", (value) -> {
             noticeAsking = false;
             String answer = value == null ? "" : value.replace("\"", "");
+            if (OrbitLiveLogic.shouldRevokeDeviceKey(answer)) {
+                OrbitLiveNotice.signOut(app);
+                webView.evaluateJavascript("(function(){try{localStorage.removeItem('orbit.live.explicit-signout')}catch(e){}})()", null);
+                return;
+            }
             if (answer.equals("out") || answer.equals("demo")) {
-                if (answer.equals("out")) OrbitLiveNotice.signOut(app);
                 return;
             }
             if (!answer.startsWith("in-")) return;

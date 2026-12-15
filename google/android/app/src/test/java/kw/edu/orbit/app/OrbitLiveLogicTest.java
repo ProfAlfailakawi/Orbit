@@ -8,6 +8,13 @@ import org.junit.Test;
 
 public class OrbitLiveLogicTest {
 
+    @Test public void onlyExplicitSignOutRevokesTheBackgroundNotificationKey() {
+        org.junit.Assert.assertTrue(OrbitLiveLogic.shouldRevokeDeviceKey("signed-out"));
+        org.junit.Assert.assertFalse(OrbitLiveLogic.shouldRevokeDeviceKey("out"));
+        org.junit.Assert.assertFalse(OrbitLiveLogic.shouldRevokeDeviceKey("demo"));
+        org.junit.Assert.assertFalse(OrbitLiveLogic.shouldRevokeDeviceKey("unknown"));
+    }
+
     @Test public void fcmPayloadRejectsStaleAndFreeTextFields() {
         long now = 1_800_000_000_000L;
         java.util.Map<String, String> data = new java.util.HashMap<>();

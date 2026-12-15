@@ -4,7 +4,10 @@ import { HEALTH_PATH, isPlatformUpdating, showUpdatingNotice, UPDATING_MESSAGE }
 const ORBIT_SESSION_KEY = 'orbit.operator.session';
 
 export function setOrbitSessionToken(token: string) {
-  if (typeof window !== 'undefined' && token) window.sessionStorage.setItem(ORBIT_SESSION_KEY, token);
+  if (typeof window !== 'undefined' && token) {
+    window.sessionStorage.setItem(ORBIT_SESSION_KEY, token);
+    try { window.localStorage.removeItem('orbit.live.explicit-signout'); } catch { /* storage unavailable */ }
+  }
 }
 
 export { forgetDemoId };
