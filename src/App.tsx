@@ -385,6 +385,7 @@ export default function App() {
 
   const handleLogout = () => {
     void apiFetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+      try { localStorage.setItem('orbit.live.explicit-signout', '1'); } catch { /* native notification bridge may be unavailable */ }
       clearOrbitSessionToken();
       rearmPasskeyAuto();
       setPasskeyPanelOpen(false);
