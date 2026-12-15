@@ -108,7 +108,6 @@ struct OMenu: ToolbarContent {
             Menu {
                 Button { refresh() } label: { Label(en ? "Refresh" : "تحديث", systemImage: "arrow.clockwise") }
                     .keyboardShortcut("r", modifiers: .command)
-                Button { OrbitNative.shared.forceWeb(destination) } label: { Label(en ? "Open this screen on the web" : "افتح هذه الشاشة في الويب", systemImage: "safari") }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel(en ? "More options" : "المزيد من الخيارات")
 #if canImport(UIKit) // Duo rail, as in الجدول: «⋯» then search and alerts in one capsule (the shell is iPhone/iPad only)
