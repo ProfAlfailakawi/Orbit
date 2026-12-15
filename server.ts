@@ -1364,6 +1364,63 @@ async function startServer() {
     return res.json({ completedAt: new Date().toISOString(), ...(await runWatch()) });
   }));
 
+  // GitHub's public runner visits the sites itself so scheduled checks do not add outbound site traffic to Cloud Run.
+  app.post('/internal/scheduler/watch-targets', asyncRoute(async (req, res) => {
+    const rejection = await schedulerRejection(req);
+    if (rejection) return res.status(rejection.status).json({ error: rejection.error });
+    const targets = platforms
+      .filter(p => p.lifecycleState === 'active' && p.runtimeMode !== 'local-only' && p.runtimeMode !== 'github-local')
+      .map(p => ({ id: p.id, url: siteService.url(p) }))
+      .filter((t): t is { id: string; url: string } => Boolean(t.url));
+    return res.json({ targets });
+  }));
+
+  app.post('/internal/scheduler/watch-results', asyncRoute(async (req, res) => {
+    const rejection = await schedulerRejection(req);
+    if (rejection) return res.status(rejection.status).json({ error: rejection.error });
+    const raw = req.body?.results;
+    if (!Array.isArray(raw) || raw.length > platforms.length) return res.status(400).json({ error: 'Invalid site-watch results' });
+
+    const targets = platforms
+      .filter(p => p.lifecycleState === 'active' && p.runtimeMode !== 'local-only' && p.runtimeMode !== 'github-local')
+      .map(p => ({ id: p.id, url: siteService.url(p) }))
+      .filter((t): t is { id: string; url: string } => Boolean(t.url));
+    const expected = new Map(targets.map(t => [t.id, t.url]));
+    const reports = new Map<string, { id: string; url: string; visit: import('./src/core/visitor.ts').VisitResult }>();
+    for (const item of raw) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return res.status(400).json({ error: 'Invalid site-watch result' });
+      const { id, url, visit } = item as { id?: unknown; url?: unknown; visit?: unknown };
+      if (typeof id !== 'string' || typeof url !== 'string' || !expected.has(id) || expected.get(id) !== url || reports.has(id)) {
+        return res.status(400).json({ error: 'Unexpected or duplicate site-watch target' });
+      }
+      if (!visit || typeof visit !== 'object' || Array.isArray(visit)) return res.status(400).json({ error: 'Invalid site-watch visit' });
+      const v = visit as Record<string, unknown>;
+      if (typeof v.reachable !== 'boolean' || typeof v.ok !== 'boolean' ||
+          !(v.status === null || Number.isInteger(v.status) && Number(v.status) >= 100 && Number(v.status) <= 599) ||
+          !Array.isArray(v.problems) || v.problems.length > 20 || v.problems.some(problem => typeof problem !== 'string' || problem.length > 300) ||
+          typeof v.evidence !== 'string' || v.evidence.length > 4000 ||
+          !Number.isFinite(v.ms) || Number(v.ms) < 0 || Number(v.ms) > 300_000 ||
+          (v.pageMs !== undefined && (!Number.isFinite(v.pageMs) || Number(v.pageMs) < 0 || Number(v.pageMs) > 300_000)) ||
+          (v.htmlBytes !== undefined && (!Number.isInteger(v.htmlBytes) || Number(v.htmlBytes) < 0 || Number(v.htmlBytes) > 1_500_000))) {
+        return res.status(400).json({ error: 'Invalid site-watch visit fields' });
+      }
+      reports.set(id, { id, url, visit: v as unknown as import('./src/core/visitor.ts').VisitResult });
+    }
+    if (reports.size !== expected.size || [...expected.keys()].some(id => !reports.has(id))) {
+      return res.status(400).json({ error: 'Site-watch results are incomplete' });
+    }
+
+    const now = new Date().toISOString();
+    platforms = platforms.map(p => {
+      const report = reports.get(p.id);
+      return report ? applyVisit(p, report.url, report.visit, now) : p;
+    });
+    broadcastRealtimeUpdate('SITE_WATCH');
+    await persistenceQueue;
+    await notifyChanges({ checked: true });
+    return res.json({ completedAt: now, checked: reports.size, problems: [...reports.values()].filter(r => !r.visit.ok).length });
+  }));
+
   // Scheduled real-browser visitor (GitHub Actions + Playwright, orbit-visitor.yml): fetches the addresses to open, posts what it saw.
   app.post('/internal/scheduler/visit-targets', asyncRoute(async (req, res) => {
     const rejection = await schedulerRejection(req);

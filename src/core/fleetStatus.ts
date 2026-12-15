@@ -123,14 +123,11 @@ export function buildCopyText(rows: ProgramRow[], scope: 'all' | string): string
   return [report, ...missions].join('\n\n');
 }
 
-/**
- * Longest gap between two scheduled watches. Must follow the cron in .github/workflows/orbit-watch.yml, which runs once a
- * month (the 1st), so the longest gap is 31 days.
- */
-export const WATCH_SCHEDULE_INTERVAL_MINUTES = 31 * 24 * 60;
-/** Slack for GitHub's delayed scheduled runs before the silence counts as a stopped schedule. */
-const WATCH_GRACE_MINUTES = 2 * 24 * 60;
-/** A little over one schedule interval without any visit means the schedule itself has stopped. */
+/** Cloud Scheduler checks every five minutes in production. */
+export const WATCH_SCHEDULE_INTERVAL_MINUTES = 5;
+/** Allow two missed runs before the dashboard reports that the watch itself stopped. */
+const WATCH_GRACE_MINUTES = 10;
+/** Three missed runs without a visit means the schedule itself has stopped. */
 export const WATCH_STALE_MINUTES = WATCH_SCHEDULE_INTERVAL_MINUTES + WATCH_GRACE_MINUTES;
 
 /**

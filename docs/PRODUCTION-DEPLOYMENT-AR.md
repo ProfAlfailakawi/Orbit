@@ -13,11 +13,11 @@
 
 ## المراقبة المجدولة
 
-يعمل الملف `.github/workflows/orbit-monitor.yml` تلقائياً مرة في الشهر (اليوم الأول الساعة 08:00 بتوقيت الكويت)، وفحص المواقع `.github/workflows/orbit-watch.yml` مرة في الشهر (اليوم الأول 06:30)، والزائر بالمتصفح `.github/workflows/orbit-visitor.yml` كل أحد 07:00، باستخدام GitHub Actions القياسي لمستودع ORBIT العام. التشغيل لا يعتمد على فتح لوحة التحكم. يطلب Workflow رمز هوية قصير الأجل عبر Workload Identity Federation، ثم يستدعي endpoint داخلياً بهوية حساب خدمة المجدول. يرفض الخادم أي هوية غير مطابقة.
+يفحص GitHub Actions مواقع البرامج كل خمس دقائق على runner قياسي مجاني لأن مستودع Orbit عام. يجلب الـ runner عناوين المواقع من endpoint محمي، ويفحصها بنفس قواعد الزيارة الآمنة، ثم يرسل النتائج إلى Orbit عبر OIDC. لا نستخدم Cloud Scheduler لفحص المواقع، ولا يحمّل Cloud Run صفحات المواقع في الفحص الدوري. يعمل `.github/workflows/orbit-monitor.yml` شهرياً، والزائر بالمتصفح `.github/workflows/orbit-visitor.yml` أسبوعياً يوم الأحد. تشغيل مراقبة المواقع لا يعتمد على فتح التطبيق أو لوحة التحكم.
 
 يحتفظ الخادم بقفل Firestore وشرط 72 ساعة بين الفحوص الناجحة؛ لذلك يُنفذ فحص GitHub الفعلي كل ثلاثة أيام تقريباً، ويُتخطى التشغيل المجدول عندما لا يحين موعده. إذا تعذر الفحص لا يسجل نجاحاً، ويُعاد في التشغيل المجدول التالي أو عند فتح اللوحة أو الضغط على «تحديث». توجد أيضاً مزامنة يدوية من زر اللوحة. GitHub يذكر أن أحداث الجدولة قد تتأخر أحياناً عند ضغط الخدمة؛ لذلك هذا رصد دوري وليس مراقبة لحظية.
 
-أُنشئت وظيفتا Cloud Scheduler أثناء اختبار الإعداد، لكنهما أُوقفتا بعد أن لم تنتجا أي محاولة تنفيذ أو سجل وصول إلى Cloud Run. لا نعتمد عليهما في المراقبة الفعلية. استخدم مسار GitHub Actions المجدول أعلاه، وهو مجاني للمستودعات العامة مع Standard GitHub-hosted runners.
+تبقى وظيفة Cloud Scheduler الموجودة `orbit-github-sync` لمزامنة GitHub يوم الاثنين الساعة 06:00 بتوقيت الكويت. يحافظ `scripts/configure-scheduler.sh` على هذه الوظيفة وحدها؛ لا ينشئ مجدولاً لفحص المواقع. يظل فحص GitHub الكامل محدوداً بقفل Firestore إلى مرة كل 72 ساعة.
 
 ## تسجيل الدخول والجلسة
 
@@ -31,8 +31,8 @@
 - مشروع Google Cloud مربوط بحساب فوترة منفصل `My Billing Account 1` (`01FBE0-42DCB4-1AA803`) بموافقتك.
 - يوجد حد إنفاق فعلي شهري لخدمة Cloud Run بقيمة **2 USD**، وتنبيهات عند 50% و80% و100%. يوجد كذلك تنبيه حساب عام عند **5 USD**، لكنه تنبيه وليس سقفاً.
 - سقف Cloud Run لا يوقف Firestore أو Secret Manager أو Firebase أو الخدمات الأخرى، وقد يحدث تأخر في تقدير الإنفاق أو كلفة لطلبات بدأت قبل تطبيق السقف. لا أضمن أن المشروع مجاني بالكامل.
-- GitHub Actions القياسي للمستودعات العامة مجاني وفق [توثيق GitHub](https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job)، ويمكن تأخير الأحداث المجدولة عند ضغط GitHub وفق [دليل الاستكشاف](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows).
-- Cloud Run وCloud Scheduler يتطلبان تفعيل Billing/Blaze حتى لو لم تُستخدم موارد مدفوعة؛ Cloud Scheduler غير مستخدم الآن والوظائف القديمة موقوفة.
+- GitHub Actions القياسي مجاني للمستودعات العامة وفق [توثيق GitHub](https://docs.github.com/en/actions/concepts/billing-and-usage)، ويمكن تأخير الأحداث المجدولة عند ضغط GitHub وفق [دليل الاستكشاف](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows). يستخدم الفحص الدوري هذا الـ runner المجاني، ولا يضيف مجدول مواقع مدفوعاً.
+- إرسال FCM لا يفرض رسماً لكل إشعار وفق [صفحة Firebase Cloud Messaging](https://firebase.google.com/products/cloud-messaging). يظل Orbit يستخدم APNs وFCM الموجودين بالفعل، ولا يضيف مزود إشعارات مدفوعاً. خدمات Cloud Run وFirestore الحالية ما زالت ضمن مشروع فوترة وحسابها يتبع الاستهلاك والحصص؛ هذا التغيير لا يضمن أن فاتورة المشروع كله صفر.
 
 ## إعداد GitHub Actions وWIF
 
@@ -59,4 +59,4 @@ npm run check
 bash -n scripts/configure-scheduler.sh
 ```
 
-إعداد Firebase وCloud Run الحالي موجود في `firebase.json` و`Dockerfile` و`.github/workflows/deploy-production.yml`. لا تستخدم `scripts/configure-scheduler.sh` ما دام المجدول المعتمد هو GitHub Actions.
+إعداد Firebase وCloud Run الحالي موجود في `firebase.json` و`Dockerfile` و`.github/workflows/deploy-production.yml`. لتحديث وظيفة مزامنة GitHub الموجودة، استخدم `scripts/configure-scheduler.sh` بعد ضبط `PROJECT_ID` و`REGION` و`SERVICE_ACCOUNT` و`SERVICE_URL`. يضبط السكربت هذه الوظيفة وحدها على الاثنين 06:00 بتوقيت الكويت ما لم يُمرّر `SCHEDULE_CRON` صراحةً. مراقبة المواقع تعمل عبر `orbit-watch.yml` في GitHub Actions.

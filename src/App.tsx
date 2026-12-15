@@ -658,7 +658,7 @@ export default function App() {
           <>
             {isDemo && <p className="banner banner-warn banner-demo" role="status"><strong>وضع تجريبي</strong> بيانات وهمية معزولة تمامًا؛ لا اتصال بأي موقع أو مستودع أو سجل حقيقي، وتُمحى تلقائيًا.</p>}
             {!online && <p className="banner banner-warn" role="status">لا يوجد اتصال بالإنترنت. المعروض آخر ما وصل.</p>}
-            {watch?.stale && <p className="banner banner-warn" role="status">المراقبة التلقائية صامتة منذ {minutesPhrase(watch.minutes)}، فقد لا تصلك التنبيهات. افحص جدولة GitHub Actions.</p>}
+            {watch?.stale && <p className="banner banner-warn" role="status">المراقبة التلقائية متوقفة منذ {minutesPhrase(watch.minutes)}، فقد تتأخر التنبيهات حتى يعود الفحص المجدول.</p>}
             {tokenWarning && <p className="banner banner-warn" role="status">{tokenWarning.text}</p>}
             {syncBanner && <p className="banner" role="status">{syncBanner}</p>}
           </>
