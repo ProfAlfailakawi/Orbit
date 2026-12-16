@@ -450,6 +450,7 @@ export default function App() {
 
   const rows = useMemo(() => buildRows(platforms, incidents, events), [platforms, incidents, events]);
   const summary = useMemo(() => summarize(rows, sharedLinkReason(platforms)), [rows, platforms]);
+  const lastCheckAt = lastVerifiedAt(platforms);
   const watch = useMemo(() => watchHealth(platforms), [platforms]);
   const tokenWarning = useMemo(() => tokenNotice(tokenExpiresAt), [tokenExpiresAt]);
 
@@ -593,6 +594,20 @@ export default function App() {
       <header className="bar">
         <span className="brand"><Mark />أوربت</span>
         <div className="bar-actions">
+          {!isDemo && stateLoaded && (
+            <details className="fleet-status">
+              <summary aria-label="ملخص حالة البرامج">
+                <span className={"fleet-dot " + (stateError || !online || watch?.stale ? "unknown" : summary.tone)} aria-hidden="true" />
+                <span>{stateError || !online || watch?.stale ? "الرصد قديم" : summary.bad ? summary.bad + " مشاكل" : summary.warn ? summary.warn + " تنبيهات" : "المدار"}</span>
+              </summary>
+              <div className="fleet-status-panel">
+                <strong>حالة البرامج</strong>
+                <span>{stateError || !online || watch?.stale ? "آخر قراءة قديمة، تحقق من الاتصال والرصد." : summary.headline}</span>
+                <span>{lastCheckAt ? "آخر تحقق " + new Date(lastCheckAt).toLocaleString("ar-KW") : "لم يكتمل التحقق بعد"}</span>
+                <button type="button" className="btn" disabled={isSyncing} onClick={() => void handleSync()}>تحديث الحالة</button>
+              </div>
+            </details>
+          )}
           <button type="button" className="btn" onClick={() => void handleSync()} disabled={isSyncing} aria-busy={isSyncing}>
             <Icon name="refresh" /><span className="btn-label">{isSyncing ? 'جارٍ الفحص…' : 'تحديث'}</span>
           </button>
