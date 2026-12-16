@@ -48,6 +48,9 @@ jobs:
           # ActivityKit has no Windows runtime counterpart. Keep the exception limited to
           # Orbit's incident presentation and its contract/tests, with an explicit PR rationale.
           activitykit_files = {
+              "apple/LiveActivityKit/MANIFEST.sha256",
+              "apple/LiveActivityKit/Sources/LiveKitPatterns.swift",
+              "apple/LiveActivityKit/Tests/LiveActivityKitTests/LiveKitPatternsTests.swift",
               "apple/ios/App/Shared/OrbitIncidentViews.swift",
               "apple/ios/App/Shared/OrbitShared.swift",
               "apple/NativeTests/Tests/NativeCoreTests/OrbitLiveActivityTests.swift",
