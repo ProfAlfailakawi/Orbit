@@ -104,6 +104,7 @@ struct OrbitStatusWidget: Widget {
         .configurationDisplayName("أوربت · Orbit")
         .description("هل برامجك تعمل؟ حالة واحدة بجملة قصيرة. · Is everything running? One line.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
+        .accountCarPlayPolicy()
     }
 }
 
@@ -415,67 +416,129 @@ struct OrbitRunLiveActivity: Widget {
 #endif
 
 
-// Home Screen shortcuts to existing, authenticated app destinations.
+// Home Screen reading of the app's existing, role-scoped briefing.
 @available(iOS 17.0, *)
 struct OrbitQuickAccessWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OrbitQuickAccess", provider: OrbitQuickAccessProvider()) { _ in
-            OrbitQuickAccessPanel(title: "أوربت", tint: Color(red: 0.1490, green: 0.2118, blue: 0.3137),
+        StaticConfiguration(kind: "OrbitQuickAccess", provider: OrbitProvider()) { entry in
+            QuickPanel(title: "أوربت", tint: Color(red: 0.1490, green: 0.2118, blue: 0.3137),
                 first: ("المدار", "circle.hexagongrid", OrbitLink.url("orbit")),
-                second: ("الخدمات", "server.rack", OrbitLink.url("roster")))
+                second: ("الخدمات", "server.rack", OrbitLink.url("roster")), reading: reading(entry), symbol: "circle.hexagongrid")
         }
-        .configurationDisplayName("أوربت · وصول سريع")
-        .description("اختصارات للوجهات الموجودة في التطبيق.")
-        .supportedFamilies([.systemMedium])
+        .configurationDisplayName("أوربت · نظرة موجزة")
+        .description("نظرة على المعلومات المتاحة في التطبيق.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+        .accountCarPlayPolicy()
+    }
+
+    private func reading(_ entry: OrbitEntry) -> QuickReading? {
+        guard let b = entry.briefing, !b.account.isEmpty else { return nil }
+        return QuickReading(headline: b.headline, detail: entry.quiet ? "" : b.detail,
+            metrics: [(b.english ? "Critical" : "حرجة", b.bad), (b.english ? "Warning" : "تحذير", b.warn)],
+            url: OrbitLink.url(b.destination), date: b.updatedAt, english: b.english)
     }
 }
 
 @available(iOS 17.0, *)
-private struct OrbitQuickAccessProvider: TimelineProvider {
-    func placeholder(in context: Context) -> DateEntry { DateEntry(date: .now) }
-    func getSnapshot(in context: Context, completion: @escaping (DateEntry) -> Void) { completion(DateEntry(date: .now)) }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<DateEntry>) -> Void) {
-        completion(Timeline(entries: [DateEntry(date: .now)], policy: .never))
-    }
-    struct DateEntry: TimelineEntry { let date: Date }
+private struct QuickReading {
+    var headline: String
+    var detail: String
+    var metrics: [(String, Int)]
+    var url: URL
+    var date: Date?
+    var english = false
+    var progress: Double? = nil
 }
 
 @available(iOS 17.0, *)
-private struct OrbitQuickAccessPanel: View {
+private struct QuickPanel: View {
     let title: String
     let tint: Color
     let first: (String, String, URL)
     let second: (String, String, URL)
-    @Environment(\.colorScheme) private var scheme
+    let reading: QuickReading?
+    let symbol: String
+    @Environment(\.widgetFamily) private var family
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                Image(systemName: "square.grid.2x2").font(.caption.weight(.semibold))
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).font(.caption.weight(.semibold))
+                    .padding(6).background(.white.opacity(0.17), in: Circle())
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                if let date = reading?.date {
+                    Text(date, style: .relative).font(.caption2).foregroundStyle(.white.opacity(0.8))
+                }
             }
-            HStack(spacing: 10) {
-                shortcut(first)
-                shortcut(second)
+            if let reading {
+                Link(destination: reading.url) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(reading.headline).font(.headline.weight(.semibold)).lineLimit(family == .systemLarge ? 4 : 2)
+                        if !reading.detail.isEmpty {
+                            Text(reading.detail).font(.caption).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
+                        }
+                        if let progress = reading.progress {
+                            ProgressView(value: progress).tint(.white)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.privacySensitive()
+                if !reading.metrics.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(Array(reading.metrics.prefix(2).enumerated()), id: \.offset) { _, metric in
+                            HStack(spacing: 5) {
+                                Text("\(metric.1)").font(.subheadline.monospacedDigit().weight(.bold))
+                                Text(metric.0).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
+                        }
+                    }.privacySensitive()
+                }
+            }
+            if family == .systemLarge || reading == nil {
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    shortcut(first)
+                    shortcut(second)
+                }
             }
         }
         .foregroundStyle(.white)
-        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.layoutDirection, reading?.english == true ? .leftToRight : .rightToLeft)
         .containerBackground(for: .widget) {
-            LinearGradient(colors: [tint, tint.opacity(0.78), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(colors: [tint, tint.opacity(0.85), Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Circle().stroke(.white.opacity(0.08), lineWidth: 20).frame(width: 120, height: 120).offset(x: 35, y: -65)
+            }.clipped()
         }
     }
+
     private func shortcut(_ item: (String, String, URL)) -> some View {
         Link(destination: item.2) {
-            HStack(spacing: 8) {
-                Image(systemName: item.1).font(.title3.weight(.semibold))
-                Text(item.0).font(.subheadline.weight(.semibold)).lineLimit(2)
+            HStack(spacing: 6) {
+                Image(systemName: item.1).font(.caption.weight(.semibold))
+                Text(item.0).font(.caption.weight(.semibold)).lineLimit(2)
                 Spacer(minLength: 0)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 15))
+            }.padding(9).frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 11))
         }
     }
 }
 
+/// CarPlay displays small widgets in a shared vehicle. Keep account-specific screens disfavored there.
+extension WidgetConfiguration {
+    func accountCarPlayPolicy() -> some WidgetConfiguration {
+        if #available(iOS 17.0, *) {
+            return disfavoredLocations(carPlayAccountLocations, for: [.systemSmall])
+        }
+        return self
+    }
+}
+
+@available(iOS 17.0, *)
+private var carPlayAccountLocations: [WidgetLocation] {
+    if #available(iOS 26.0, *) { return [.carPlay] }
+    return []
+}
