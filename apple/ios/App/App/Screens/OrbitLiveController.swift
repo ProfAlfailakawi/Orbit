@@ -260,7 +260,11 @@ enum OrbitLiveActivity {
         let kit = OrbitLiveHost.coordinator
         kit.endAll()
         kit.removeStartRegistration()
-        if let key = OrbitLiveKey.read() {
+        let runKey = OrbitLiveKey.read()
+        Task {
+            for activity in Activity<OrbitRunAttributes>.activities { await OrbitRunTracking.stop(activity, key: runKey) }
+        }
+        if let key = runKey {
             OrbitLiveKey.delete()
             Task { await kit.outbox.enqueue("/api/live/revoke", ["key": key]); await kit.outbox.flush() }
         }
@@ -274,3 +278,76 @@ enum OrbitLiveActivity {
     }
     #endif
 }
+
+#if canImport(ActivityKit)
+@available(iOS 16.2, *)
+@MainActor
+enum OrbitRunTracking {
+    struct Run: Decodable, Identifiable {
+        let id: String
+        let workflow: String
+        let phase: String
+        let started: Double
+    }
+    struct List: Decodable { let project: String; let runs: [Run] }
+    static func list(_ platform: String) async -> List? {
+        guard let key = OrbitLiveKey.read() else { return nil }
+        var request = URLRequest(url: OrbitConfig.baseURL.appendingPathComponent("api/live/runs/list"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["key": key, "platform": platform])
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(List.self, from: data)
+    }
+    static func start(_ run: Run, platform: String, project: String, english: Bool) -> Bool {
+        guard let key = OrbitLiveKey.read(), ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        if Activity<OrbitRunAttributes>.activities.contains(where: { $0.attributes.runId == platform + ":" + run.id }) { return true }
+        let state = OrbitIncidentState(bad: 0, warn: 0, working: 0, total: 0,
+            since: Date(timeIntervalSince1970: run.started / 1000), english: english, recovered: false,
+            runProject: project, runWorkflow: run.workflow, runPhase: run.phase)
+        do {
+            let activity = try Activity.request(attributes: OrbitRunAttributes(runId: platform + ":" + run.id),
+                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(180)), pushType: .token)
+            Task {
+                var previous: String?
+                for await bytes in activity.pushTokenUpdates {
+                    let token = bytes.map { String(format: "%02x", $0) }.joined()
+                    #if DEBUG
+                    let env = "sandbox"
+                    #else
+                    let env = "production"
+                    #endif
+                    let status = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/runs/register",
+                        ["key": key, "token": token, "platform": platform, "run": run.id,
+                         "english": String(english), "env": env])
+                    if status != 200 {
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                        return
+                    }
+                    if let previous, previous != token {
+                        _ = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/runs/stop", ["key": key, "token": previous])
+                    }
+                    previous = token
+                }
+            }
+            Task {
+                for await state in activity.activityStateUpdates {
+                    if state == .dismissed || state == .ended {
+                        await stop(activity, key: key)
+                        break
+                    }
+                }
+            }
+            return true
+        } catch { return false }
+    }
+    static func stop(_ activity: Activity<OrbitRunAttributes>, key: String?) async {
+        if let key, let bytes = activity.pushToken {
+            let token = bytes.map { String(format: "%02x", $0) }.joined()
+            _ = await LiveTransport(baseURL: OrbitConfig.baseURL).post("/api/live/runs/stop", ["key": key, "token": token])
+        }
+        await activity.end(nil, dismissalPolicy: .immediate)
+    }
+}
+#endif
