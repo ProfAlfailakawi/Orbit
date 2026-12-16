@@ -143,7 +143,7 @@ export function incidentContentState({ counts, since, english, recovered, today,
     ...(today ? { today } : {}),
     ...(recovered && now !== undefined ? { minutes: Math.max(1, Math.round((now - since) / 60_000)) } : {}),
     // The real moment this run saw everything back (never a fallback): the app's one-time «رجع يعمل» moment needs it.
-    ...(recovered && now !== undefined ? { recoveredAt: now / 1000 - APPLE_EPOCH } : {}),
+    ...(recovered && counts.warn === 0 && now !== undefined ? { recoveredAt: now / 1000 - APPLE_EPOCH } : {}),
     ...(!recovered && name ? { name } : {}),
     ...(checked !== undefined ? { checked: checked / 1000 - APPLE_EPOCH } : {}),
   };
@@ -157,9 +157,11 @@ export const liveActivityEvent = (counts: IncidentCounts): 'update' | 'end' => (
 export interface LiveAlert { title: string; body: string; sound?: 'default' }
 
 /** The two moments that may light the screen: programs going down, and everything coming back. No names. */
-export function liveAlert(kind: 'down' | 'recovered', bad: number, english: boolean, sound: boolean): LiveAlert {
+export function liveAlert(kind: 'down' | 'recovered', bad: number, english: boolean, sound: boolean, warn = 0): LiveAlert {
   const body = kind === 'recovered'
-    ? (english ? 'All programs are back' : 'عادت كل البرامج للعمل')
+    ? (warn > 0
+      ? (english ? `No programs down; ${warn} slow` : `لا برامج متوقفة؛ بطيئة: ${warn}`)
+      : (english ? 'All programs are back' : 'عادت كل البرامج للعمل'))
     : english ? (bad === 1 ? '1 program is down' : `${bad} programs are down`)
       : bad === 1 ? 'برنامج واحد متوقف' : bad === 2 ? 'برنامجان متوقفان' : bad <= 10 ? `${bad} برامج متوقفة` : `${bad} برنامجاً متوقفاً`;
   return { title: english ? 'Orbit' : 'أوربت', body, ...(sound ? { sound: 'default' as const } : {}) };

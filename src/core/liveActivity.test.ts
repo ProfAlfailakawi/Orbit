@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { incidentContentState, incidentCounts, liveActivityEvent, liveActivityPayload, validLiveActivityToken, LIVE_TOKEN_MAX_AGE_MS } from './liveActivity.ts';
+import { incidentContentState, incidentCounts, liveActivityEvent, liveActivityPayload, liveAlert, validLiveActivityToken, LIVE_TOKEN_MAX_AGE_MS } from './liveActivity.ts';
 import { classifyApnsAnswer, type ApnsEnv } from './apns.ts';
 import { createPushService } from './pushService.ts';
 
@@ -29,6 +29,9 @@ test('content state is the app OrbitIncidentState: since in seconds since 2001, 
   const now = Date.UTC(2026, 11, 9, 9);
   const withClock = incidentContentState({ counts: { bad: 0, warn: 0, working: 8, total: 8 }, since, english: false, recovered: true, now });
   assert.equal(withClock.recoveredAt, now / 1000 - 978_307_200);
+  const slow = incidentContentState({ counts: { bad: 0, warn: 1, working: 7, total: 8 }, since, english: false, recovered: true, now });
+  assert.equal('recoveredAt' in slow, false, 'partial recovery must not trigger a full recovery celebration');
+  assert.equal(liveAlert('recovered', 0, true, true, 1).body, 'No programs down; 1 slow');
   assert.equal('recoveredAt' in incidentContentState({ counts: { bad: 1, warn: 0, working: 7, total: 8 }, since, english: false, recovered: false, now }), false);
 });
 

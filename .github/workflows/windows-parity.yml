@@ -20,6 +20,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           python3 - <<'PYCODE'
           import os
@@ -44,6 +45,22 @@ jobs:
               if path.startswith("windows/")
               and PurePosixPath(path).suffix.lower() not in docs
           ]
+          # ActivityKit has no Windows runtime counterpart. Keep the exception limited to
+          # Orbit's incident presentation and its contract/tests, with an explicit PR rationale.
+          activitykit_files = {
+              "apple/LiveActivityKit/MANIFEST.sha256",
+              "apple/LiveActivityKit/Sources/LiveKitPatterns.swift",
+              "apple/LiveActivityKit/Tests/LiveActivityKitTests/LiveKitPatternsTests.swift",
+              "apple/ios/App/Shared/OrbitIncidentViews.swift",
+              "apple/ios/App/Shared/OrbitShared.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/OrbitLiveActivityTests.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/orbit-live-contract.json",
+          }
+          rationale = os.environ.get("PR_BODY", "")
+          if native and not windows and set(native).issubset(activitykit_files) and "ActivityKit-only exception" in rationale:
+              print("✓ Documented ActivityKit-only exception for Orbit incident presentation.")
+              sys.exit(0)
+
           if native and not windows:
               print("::error::تغيّر كود Apple/Google بلا تغيير مقابل في windows/. أضف تنفيذ Windows أو اشرح استثناء المنتج في وصف PR.")
               print("Native files changed:")

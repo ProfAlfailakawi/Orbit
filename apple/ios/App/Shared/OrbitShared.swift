@@ -237,6 +237,12 @@ struct OrbitIncidentState: Codable, Hashable {
 }
 
 enum OrbitLivePhrase {
+    static func headline(_ state: OrbitIncidentState) -> String {
+        if state.recovered && state.warn > 0 {
+            return state.english ? "No programs down; \(state.warn) slow" : "لا برامج متوقفة؛ بطيئة: \(state.warn)"
+        }
+        return headline(bad: state.bad, recovered: state.recovered, english: state.english)
+    }
     /// «N برامج متوقفة» with the right Arabic number agreement. Latin digits.
     static func headline(bad: Int, recovered: Bool, english: Bool) -> String {
         if recovered { return english ? "All programs are back" : "عادت كل البرامج للعمل" }
@@ -279,7 +285,7 @@ enum OrbitLivePhrase {
     static func spoken(_ s: OrbitIncidentState, stale: Bool, withName: Bool) -> String {
         LiveSentence.join([
             s.english ? "Orbit" : "أوربت",
-            headline(bad: s.bad, recovered: s.recovered, english: s.english),
+            headline(s),
             withName ? (s.name ?? "") : "",
             second(s),
             stale && !s.recovered ? (s.english ? "Old reading" : "قراءة قديمة") : "",

@@ -268,7 +268,7 @@ test('the content-state contract file is what the server sends', () => {
   const contract = {
     start: JSON.parse(liveActivityPayload('start', incidentContentState({ counts, since, english: false, recovered: false, today: 2, name: 'مثال' }), now / 1000, liveAlert('down', 1, false, true))).aps,
     update: JSON.parse(liveActivityPayload('update', incidentContentState({ counts, since, english: true, recovered: false, checked: now }), now / 1000)).aps,
-    end: JSON.parse(liveActivityPayload('end', incidentContentState({ counts: { ...counts, bad: 0 }, since, english: false, recovered: true, today: 2, now }), now / 1000)).aps,
+    end: JSON.parse(liveActivityPayload('end', incidentContentState({ counts: { ...counts, bad: 0, warn: 0, working: 5 }, since, english: false, recovered: true, today: 2, now }), now / 1000)).aps,
   };
   const text = JSON.stringify(contract, null, 2) + '\n';
   if (process.env.UPDATE_CONTRACT) fs.writeFileSync(CONTRACT, text);

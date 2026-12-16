@@ -47,8 +47,8 @@
     "event": "end",
     "content-state": {
       "bad": 0,
-      "warn": 1,
-      "working": 3,
+      "warn": 0,
+      "working": 5,
       "total": 5,
       "since": 818498760,
       "english": false,
