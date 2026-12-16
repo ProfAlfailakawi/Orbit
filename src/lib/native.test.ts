@@ -25,13 +25,19 @@ test('Capacitor present but not native counts as browser', () => {
   delete g.Capacitor;
 });
 
-test('only the iOS app reads the native snapshot', () => {
+test('native snapshots require an approved native shell', () => {
   delete g.Capacitor; delete g.__orbitMacShell;
   assert.equal(publishesNativeData(), false);
   // The retired Mac shell marker no longer turns anything on.
   g.__orbitMacShell = true;
   assert.equal(publishesNativeData(), false);
   delete g.__orbitMacShell;
+  g.webkit = { messageHandlers: { orbitDesktop: { postMessage() {} } } };
+  assert.equal(publishesNativeData(), true);
+  delete g.webkit;
+  g.__orbitWindowsShell = true;
+  assert.equal(publishesNativeData(), true);
+  delete g.__orbitWindowsShell;
   g.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' };
   assert.equal(publishesNativeData(), true);
   delete g.Capacitor;
