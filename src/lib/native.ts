@@ -14,8 +14,16 @@ export const isNativeIOS = (): boolean => {
   try { return isNativeShell() && capacitor()?.getPlatform?.() === 'ios'; } catch { return false; }
 };
 
-/** من يقرأ لقطة الشاشات الأصلية (`window.__nativeData`) وأفعالها: تطبيق iOS فقط. */
-export const publishesNativeData = (): boolean => isNativeIOS();
+/** The Mac shell exposes this handler only in its own WKWebView. */
+export const isOrbitMacShell = (): boolean => {
+  try {
+    const w = globalThis as unknown as { webkit?: { messageHandlers?: { orbitDesktop?: unknown } } };
+    return !!w.webkit?.messageHandlers?.orbitDesktop;
+  } catch { return false; }
+};
+
+/** Native shells read the same authenticated, read-only snapshot. */
+export const publishesNativeData = (): boolean => isNativeIOS() || isOrbitMacShell();
 
 export const PUSH_BLOCKED_NATIVE = 'التنبيهات محجوبة. فعّلها من «الإعدادات ‹ الإشعارات ‹ Orbit».';
 export const PUSH_BLOCKED_WEB = 'التنبيهات محجوبة. فعّلها من إعدادات المتصفح لهذا الموقع.';

@@ -1,0 +1,23 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 60; objects = {
+ED53F1F82D57DDB1018EE8EE = {isa = PBXBuildFile; fileRef = 2A07D7EB5175C4B5197A6F9D; };
+A8F16838E3CAFD6DED635251 = {isa = PBXBuildFile; fileRef = 6915438506417944A62596B6; };
+2A07D7EB5175C4B5197A6F9D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitMacApp.swift; sourceTree = "<group>"; };
+D5BB2D3B6C808AD64181CE1F = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OrbitMac.entitlements; sourceTree = "<group>"; };
+6915438506417944A62596B6 = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+B2B78EB8B1C4E4519CCBDC23 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = OrbitMac-Info.plist; sourceTree = "<group>"; };
+E8D063F771E4B80F24B80053 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OrbitMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+609798D21CE2AD0058679E9F = {isa = PBXGroup; children = (2A07D7EB5175C4B5197A6F9D, D5BB2D3B6C808AD64181CE1F, 6915438506417944A62596B6, B2B78EB8B1C4E4519CCBDC23, 7AE8127F64977702EAE0E496, ); sourceTree = "<group>"; };
+7AE8127F64977702EAE0E496 = {isa = PBXGroup; name = Products; children = (E8D063F771E4B80F24B80053, ); sourceTree = "<group>"; };
+0DF7016B97016B4C9954D445 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (ED53F1F82D57DDB1018EE8EE, ); runOnlyForDeploymentPostprocessing = 0; };
+14FCC0077CC76475898E8E38 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+2C3880E44382315DB49AE681 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A8F16838E3CAFD6DED635251, ); runOnlyForDeploymentPostprocessing = 0; };
+430D5D58A8A3EF54ADA9BB95 = {isa = PBXNativeTarget; buildConfigurationList = 0A2E5676894B07E2D49CD823; buildPhases = (0DF7016B97016B4C9954D445, 14FCC0077CC76475898E8E38, 2C3880E44382315DB49AE681, ); buildRules = (); dependencies = (); name = OrbitMac; productName = OrbitMac; productReference = E8D063F771E4B80F24B80053; productType = "com.apple.product-type.application"; };
+5409A9D4663988C536D67F7A = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700; TargetAttributes = {430D5D58A8A3EF54ADA9BB95 = {CreatedOnToolsVersion = 27.0; }; }; }; buildConfigurationList = A2CACD3F6A39306382E2D44A; compatibilityVersion = "Xcode 15.0"; developmentRegion = ar; hasScannedForEncodings = 0; knownRegions = (ar, en, Base, ); mainGroup = 609798D21CE2AD0058679E9F; productRefGroup = 7AE8127F64977702EAE0E496; projectDirPath = ""; projectRoot = ""; targets = (430D5D58A8A3EF54ADA9BB95, ); };
+C73956D40F35FC02D57AE6BB = {isa = XCBuildConfiguration; buildSettings = {MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
+ACD239010E1C49B6AE869D21 = {isa = XCBuildConfiguration; buildSettings = {MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
+41B221BBADEC6F2E9933FCBD = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = OrbitMac.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2026121601; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = OrbitMac-Info.plist; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.7; PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit; PRODUCT_NAME = OrbitMac; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
+0CFFB198264D2D20130B0D96 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = OrbitMac.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 2026121601; ENABLE_HARDENED_RUNTIME = YES; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = OrbitMac-Info.plist; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0.7; PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.orbit; PRODUCT_NAME = OrbitMac; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
+A2CACD3F6A39306382E2D44A = {isa = XCConfigurationList; buildConfigurations = (C73956D40F35FC02D57AE6BB, ACD239010E1C49B6AE869D21, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+0A2E5676894B07E2D49CD823 = {isa = XCConfigurationList; buildConfigurations = (41B221BBADEC6F2E9933FCBD, 0CFFB198264D2D20130B0D96, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+}; rootObject = 5409A9D4663988C536D67F7A; }
