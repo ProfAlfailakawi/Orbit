@@ -25,7 +25,7 @@ test('Capacitor present but not native counts as browser', () => {
   delete g.Capacitor;
 });
 
-test('native snapshots are limited to iOS and the Mac WebKit handler', () => {
+test('native snapshots require an approved native shell', () => {
   delete g.Capacitor; delete g.__orbitMacShell;
   assert.equal(publishesNativeData(), false);
   // The retired Mac shell marker no longer turns anything on.
@@ -35,6 +35,9 @@ test('native snapshots are limited to iOS and the Mac WebKit handler', () => {
   g.webkit = { messageHandlers: { orbitDesktop: { postMessage() {} } } };
   assert.equal(publishesNativeData(), true);
   delete g.webkit;
+  g.__orbitWindowsShell = true;
+  assert.equal(publishesNativeData(), true);
+  delete g.__orbitWindowsShell;
   g.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' };
   assert.equal(publishesNativeData(), true);
   delete g.Capacitor;

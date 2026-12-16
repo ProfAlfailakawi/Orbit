@@ -22,8 +22,13 @@ export const isOrbitMacShell = (): boolean => {
   } catch { return false; }
 };
 
+export const isOrbitWindowsShell = (): boolean => {
+  try { return (globalThis as unknown as { __orbitWindowsShell?: boolean }).__orbitWindowsShell === true; }
+  catch { return false; }
+};
+
 /** Native shells read the same authenticated, read-only snapshot. */
-export const publishesNativeData = (): boolean => isNativeIOS() || isOrbitMacShell();
+export const publishesNativeData = (): boolean => isNativeIOS() || isOrbitMacShell() || isOrbitWindowsShell();
 
 export const PUSH_BLOCKED_NATIVE = 'التنبيهات محجوبة. فعّلها من «الإعدادات ‹ الإشعارات ‹ Orbit».';
 export const PUSH_BLOCKED_WEB = 'التنبيهات محجوبة. فعّلها من إعدادات المتصفح لهذا الموقع.';
