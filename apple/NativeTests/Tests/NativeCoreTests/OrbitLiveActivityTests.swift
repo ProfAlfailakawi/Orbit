@@ -43,6 +43,12 @@ final class OrbitLiveActivityTests: XCTestCase {
     }
 
     func testArabicNumberAgreementAndLatinDigits() {
+        var partial = OrbitLive.incident(from: data([.bad, .warn, .ok]), since: t0)!
+        partial.bad = 0
+        partial.recovered = true
+        XCTAssertEqual(OrbitLivePhrase.headline(partial), "لا برامج متوقفة؛ بطيئة: 1")
+        partial.english = true
+        XCTAssertEqual(OrbitLivePhrase.headline(partial), "No programs down; 1 slow")
         XCTAssertEqual(OrbitLivePhrase.headline(bad: 1, recovered: false, english: false), "برنامج واحد متوقف")
         XCTAssertEqual(OrbitLivePhrase.headline(bad: 2, recovered: false, english: false), "برنامجان متوقفان")
         XCTAssertEqual(OrbitLivePhrase.headline(bad: 5, recovered: false, english: false), "5 برامج متوقفة")

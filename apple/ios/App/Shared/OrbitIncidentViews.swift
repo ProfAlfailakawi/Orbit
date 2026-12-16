@@ -24,8 +24,8 @@ struct OrbitIslandName: View {
 struct OrbitIncidentLook {
     let state: OrbitIncidentState
     let stale: Bool
-    var tone: String { state.recovered ? "ok" : stale ? "none" : "bad" }
-    var symbol: String { state.recovered ? "checkmark.circle.fill" : stale ? "clock.badge.exclamationmark" : "exclamationmark.octagon.fill" }
+    var tone: String { state.recovered ? (state.warn > 0 ? "warn" : "ok") : stale ? "none" : "bad" }
+    var symbol: String { state.recovered ? (state.warn > 0 ? "exclamationmark.triangle.fill" : "checkmark.circle.fill") : stale ? "clock.badge.exclamationmark" : "exclamationmark.octagon.fill" }
 }
 
 /// Time since the incident was first seen. Latin digits whatever the language; counts up. After recovery, a check mark.
@@ -59,13 +59,13 @@ struct OrbitRing: View {
             Circle().stroke(down.opacity(0.35), lineWidth: 5)
             Circle().trim(from: 0, to: share).stroke(LiveDim.color(stale ? OrbitPalette.muted : OrbitPalette.ok, dim), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
             if state.recovered {
-                Image(systemName: "checkmark").font(.headline.weight(.bold)).foregroundStyle(OrbitPalette.ok)
+                Image(systemName: state.warn > 0 ? "exclamationmark" : "checkmark").font(.headline.weight(.bold)).foregroundStyle(state.warn > 0 ? OrbitPalette.warn : OrbitPalette.ok)
                     .scaleEffect(celebration == .peak ? 1.3 : 1)
             }
             else { Text(verbatim: String(state.bad)).font(.system(.headline, design: .rounded).weight(.heavy)).foregroundStyle(down).minimumScaleFactor(0.6).liveNumeric() }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english))
+        .accessibilityLabel(OrbitLivePhrase.headline(state))
     }
 }
 
@@ -102,7 +102,7 @@ struct OrbitIncidentSmall: View {
     var body: some View {
         let look = OrbitIncidentLook(state: state, stale: stale && !state.recovered)
         VStack(alignment: .leading, spacing: 3) {
-            Label(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english), systemImage: look.symbol)
+            Label(OrbitLivePhrase.headline(state), systemImage: look.symbol)
                 .font(.headline).foregroundStyle(LiveDim.color(OrbitPalette.tone(look.tone), dim)).lineLimit(2).minimumScaleFactor(0.7)
             if stale && !state.recovered {
                 Text(state.english ? "Old reading" : "قراءة قديمة").font(.caption2).foregroundStyle(OrbitPalette.warn)
@@ -165,7 +165,7 @@ struct OrbitIncidentLockScreen<Actions: View>: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: en))
+            Text(OrbitLivePhrase.headline(state))
                 .font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(2).minimumScaleFactor(0.8)
                 .contentTransition(.numericText())
             Text(OrbitLivePhrase.second(state))
@@ -214,9 +214,9 @@ struct OrbitIslandCount: View {
     let stale: Bool
     var body: some View {
         let look = OrbitIncidentLook(state: state, stale: stale && !state.recovered)
-        Text(verbatim: state.recovered ? "\u{2713}" : String(state.bad)).font(.system(.caption, design: .rounded).weight(.bold))
+        Text(verbatim: state.recovered ? (state.warn > 0 ? "!" : "\u{2713}") : String(state.bad)).font(.system(.caption, design: .rounded).weight(.bold))
             .foregroundStyle(OrbitPalette.tone(look.tone)).liveNumeric()
-            .accessibilityLabel(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english))
+            .accessibilityLabel(OrbitLivePhrase.headline(state))
     }
 }
 
@@ -241,7 +241,7 @@ struct OrbitIslandCenter: View {
     var body: some View {
         let look = OrbitIncidentLook(state: state, stale: stale && !state.recovered)
         VStack(spacing: 1) {
-            Text(OrbitLivePhrase.headline(bad: state.bad, recovered: state.recovered, english: state.english))
+            Text(OrbitLivePhrase.headline(state))
                 .font(.headline).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                 .contentTransition(.numericText())
             if let name { OrbitIslandName(name: name, tone: OrbitPalette.tone(look.tone)) }

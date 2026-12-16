@@ -332,7 +332,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       const calm = device?.calm;
       const cardSound = sound && soundAllowed(calm, now);
       const alert = calm?.alerts === false ? undefined
-        : event === 'end' ? liveAlert('recovered', 0, card.english, cardSound)
+        : event === 'end' ? liveAlert('recovered', 0, card.english, cardSound, reading.warn)
           : newlyDown ? liveAlert('down', reading.bad, card.english, cardSound) : undefined;
       const contentState = incidentContentState({ counts: reading, since: card.since, english: card.english, recovered: event === 'end', today, name, checked, now });
       const result = await liveSend(card.token, card.env || defaultApnsEnv(), liveActivityPayload(event, contentState, seconds, alert), important ? 10 : 5);
