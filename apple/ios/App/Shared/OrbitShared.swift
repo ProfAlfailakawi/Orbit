@@ -232,6 +232,9 @@ struct OrbitIncidentState: Codable, Hashable {
     var recoveredAt: Date? = nil
     /// The one program that is down.
     var name: String? = nil
+    var runProject: String? = nil
+    var runWorkflow: String? = nil
+    var runPhase: String? = nil
     /// When the sites were last visited for this card («افحص الآن» or the server's wake-up).
     var checked: Date? = nil
 }
@@ -297,6 +300,12 @@ enum OrbitLivePhrase {
 import ActivityKit
 
 @available(iOS 16.1, *)
+struct OrbitRunAttributes: ActivityAttributes {
+    typealias ContentState = OrbitIncidentState
+    var runId: String
+}
+
+@available(iOS 16.2, *)
 struct OrbitIncidentAttributes: ActivityAttributes {
     typealias ContentState = OrbitIncidentState
     /// Fixed for the life of the activity; the one open incident of this device.

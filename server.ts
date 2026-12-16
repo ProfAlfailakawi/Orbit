@@ -1,6 +1,7 @@
 import { applySensor, createSensorHub, originOf, parseSensorBody, sensorClientAddress, sensorNoteTexts } from './src/core/sensor.ts';
 import { applyBrowserVisit, parseBrowserReports } from './src/core/browserVisit.ts';
 import { hasCiVerdict } from './src/core/ciStatus.ts';
+import { createRunTracking, listRuns } from './src/core/runTracking.ts';
 import 'dotenv/config';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -352,6 +353,32 @@ async function startServer() {
   const bookHeartbeat = createHeartbeatBooker(heartbeat, async () => {
     const { GoogleAuth } = await import('google-auth-library');
     return new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getAccessToken();
+  });
+
+  // Opt-in run tracking uses the existing authenticated device, read-only GitHub token and Cloud Tasks queue.
+  // Each selected run expires after an hour; no workflow logs or job contents are read.
+  const runSource = (id: string) => platforms.find(p => p.id === id && p.lifecycleState === 'active' &&
+    (p.runtimeMode === 'github-web' || p.runtimeMode === 'github-local') && p.owner && p.repoName);
+  const runTracker = createRunTracking({
+    firestore, source: runSource, auth: () => githubAuth.token(), knownDeviceHash: pushService.knowsDeviceHash,
+    schedule: async (id, at) => {
+      if (!heartbeat || !firestore) return false;
+      try {
+        const { GoogleAuth } = await import('google-auth-library');
+        const token = await new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] }).getAccessToken();
+        const slot = Math.floor(at / 60_000);
+        const response = await fetch(`https://cloudtasks.googleapis.com/v2/${heartbeat.queue}/tasks`, {
+          method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ task: {
+            name: `${heartbeat.queue}/tasks/run-${id}-${slot}`, scheduleTime: new Date(at).toISOString(),
+            httpRequest: { url: heartbeat.url.replace(/\/internal\/live\/heartbeat$/, '/internal/live/run'), httpMethod: 'POST',
+              headers: { 'Content-Type': 'application/json' }, body: Buffer.from(JSON.stringify({ id })).toString('base64'),
+              oidcToken: { serviceAccountEmail: heartbeat.serviceAccount, audience: heartbeat.audience } },
+          } }), signal: AbortSignal.timeout(8000),
+        });
+        return response.ok || response.status === 409;
+      } catch { return false; }
+    },
   });
 
   /** Tell the owner's devices about new problems and recoveries since the last time anything was sent. */
@@ -1345,6 +1372,40 @@ async function startServer() {
       if (!triggerClaimsAllowed(ticket.getPayload(), heartbeat.serviceAccount, heartbeat.audience)) return res.status(403).end();
     } catch { return res.status(401).end(); }
     await runHeartbeat();
+    return res.status(204).end();
+  }));
+
+  const runGate = createRateGate({ minIntervalMs: 0, windowMs: 60_000, maxPerWindow: 60 });
+  app.post('/api/live/runs/list', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (runGate.take(Date.now()) || !(await pushService.useDevice(req.body?.key))) return res.status(401).end();
+    const p = runSource(String(req.body?.platform || ''));
+    if (!p) return res.status(404).end();
+    const runs = await listRuns(p.owner, p.repoName, await githubAuth.token());
+    return runs ? res.json({ project: p.codeName.slice(0, 50), runs }) : res.status(503).end();
+  }));
+  app.post('/api/live/runs/register', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (runGate.take(Date.now()) || !(await pushService.useDevice(req.body?.key))) return res.status(401).end();
+    if (!heartbeat || !firestore) return res.status(503).end();
+    const env = req.body?.env === 'sandbox' ? 'sandbox' : 'production';
+    const ok = await runTracker.register(req.body.key, req.body.token, String(req.body.platform || ''), String(req.body.run || ''), env, req.body.english === true);
+    return res.status(ok ? 200 : 409).json({ registered: ok });
+  }));
+  app.post('/api/live/runs/stop', asyncRoute(async (req, res) => {
+    if (runGate.take(Date.now()) || !(await pushService.useDevice(req.body?.key))) return res.status(401).end();
+    await runTracker.stop(req.body.key, req.body.token);
+    return res.status(204).end();
+  }));
+  app.post('/internal/live/run', asyncRoute(async (req, res) => {
+    const token = /^Bearer (\S+)$/.exec(req.get('authorization') || '')?.[1];
+    if (!heartbeat || !token) return res.status(401).end();
+    try {
+      const { OAuth2Client } = await import('google-auth-library');
+      const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience: heartbeat.audience });
+      if (!triggerClaimsAllowed(ticket.getPayload(), heartbeat.serviceAccount, heartbeat.audience)) return res.status(403).end();
+    } catch { return res.status(401).end(); }
+    await runTracker.tick(String(req.body?.id || ''));
     return res.status(204).end();
   }));
 

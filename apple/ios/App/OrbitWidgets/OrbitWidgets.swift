@@ -9,7 +9,7 @@ import ActivityKit
 struct OrbitWidgetsBundle: WidgetBundle {
     var body: some Widget {
         OrbitStatusWidget()
-        if #available(iOS 16.2, *) { OrbitIncidentLiveActivity() }
+        if #available(iOS 16.2, *) { OrbitIncidentLiveActivity(); OrbitRunLiveActivity() }
         if #available(iOS 18.0, *) { OrbitLiveControl() }
     }
 }
@@ -352,6 +352,62 @@ struct OrbitIncidentActions: View {
             Button(intent: OrbitCheckNowIntent()) { OrbitActionLabel(role: .check, english: english) }.buttonStyle(.plain)
         } hide: {
             Button(intent: OrbitHideIncidentIntent()) { OrbitActionLabel(role: .hide, english: english) }.buttonStyle(.plain)
+        }
+    }
+}
+#endif
+
+#if canImport(ActivityKit)
+@available(iOS 16.2, *)
+struct OrbitRunLiveActivity: Widget {
+    private func phase(_ s: OrbitIncidentState) -> String {
+        switch s.runPhase {
+        case "queued": return s.english ? "Queued" : "في الانتظار"
+        case "in_progress": return s.english ? "Running" : "جارٍ التنفيذ"
+        case "success": return s.english ? "Completed" : "اكتمل"
+        case "failure": return s.english ? "Failed" : "تعذر التنفيذ"
+        case "cancelled": return s.english ? "Cancelled" : "أُلغي"
+        default: return s.english ? "Tracking ended" : "انتهت المتابعة"
+        }
+    }
+    private func symbol(_ s: OrbitIncidentState) -> String {
+        switch s.runPhase {
+        case "success": return "checkmark.circle.fill"
+        case "failure": return "exclamationmark.triangle.fill"
+        case "cancelled": return "xmark.circle"
+        case "queued": return "clock"
+        default: return "arrow.triangle.2.circlepath"
+        }
+    }
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: OrbitRunAttributes.self) { context in
+            let s = context.state
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    Label(s.runProject ?? "Orbit", systemImage: symbol(s)).font(.headline)
+                    Spacer()
+                    Text(context.isStale ? (s.english ? "Old reading" : "قراءة قديمة") : phase(s)).font(.subheadline.weight(.semibold))
+                }
+                Text(s.runWorkflow ?? "GitHub Actions").font(.caption).lineLimit(1)
+            }
+            .foregroundStyle(OrbitPalette.ink)
+            .padding(16)
+            .activityBackgroundTint(OrbitPalette.ground)
+            .widgetURL(OrbitLink.url("orbit"))
+        } dynamicIsland: { context in
+            let s = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Label(s.runProject ?? "Orbit", systemImage: symbol(s)).font(.caption).lineLimit(1) }
+                DynamicIslandExpandedRegion(.trailing) { Text(context.isStale ? "…" : phase(s)).font(.caption) }
+                DynamicIslandExpandedRegion(.bottom) { Text(s.runWorkflow ?? "GitHub Actions").font(.subheadline).lineLimit(1) }
+            } compactLeading: {
+                Image(systemName: symbol(s))
+            } compactTrailing: {
+                Text(context.isStale ? "…" : phase(s)).font(.caption2).lineLimit(1)
+            } minimal: {
+                Image(systemName: symbol(s))
+            }
+            .widgetURL(OrbitLink.url("orbit"))
         }
     }
 }

@@ -176,6 +176,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
     return key;
   }
   const knowsDevice = (key: unknown) => Boolean(findDevice(key));
+  const knowsDeviceHash = (hash: string) => (state.liveDevices || []).some(d => d.hash === hash && clock() - d.usedAt < LIVE_DEVICE_MAX_IDLE_MS);
   /** An authenticated live call: the key stays alive while it is used (written at most once an hour). */
   async function useDevice(key: unknown): Promise<boolean> {
     const device = findDevice(key);
@@ -419,5 +420,5 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
 
   return { load, publicKey, count, nativeCount, subscribe, unsubscribe, subscribeNative, unsubscribeNative, alerts, setAlerts, send, sendTest,
     registerLiveActivity, forgetLiveActivity, liveActivityCount, pushLiveActivities,
-    createLiveDevice, knowsDevice, useDevice, revokeLiveDevice, setStartToken, setAndroidToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
+    createLiveDevice, knowsDevice, knowsDeviceHash, useDevice, revokeLiveDevice, setStartToken, setAndroidToken, setLiveCalm, setNativeCalm, removeStartToken, needsHeartbeat, downNow, liveStatus };
 }
