@@ -135,6 +135,11 @@ export function publishNativeData(data: NativeData | NativeGate | null) {
   if (typeof window === 'undefined') return;
   (window as unknown as { __nativeData: unknown }).__nativeData = data;
   try { window.dispatchEvent(new Event('native-data')); } catch { /* */ }
+  // The Mac shell validates the frame origin before accepting this snapshot.
+  try {
+    const w = window as unknown as { webkit?: { messageHandlers?: { orbitDesktop?: { postMessage: (value: unknown) => void } } } };
+    w.webkit?.messageHandlers?.orbitDesktop?.postMessage(data);
+  } catch { /* The page also runs without a native shell. */ }
 }
 
 /** مغادرة الصفحة أو الخروج: لا يبقى شيء منها عند الغلاف. */

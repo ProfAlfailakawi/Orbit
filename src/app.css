@@ -1208,3 +1208,25 @@ html[data-native-shell="tabs"][data-duo-rail] .duo-stand-actions .btn-primary, h
 .duo-stand-row span { color: var(--muted); font-size: var(--fs-sm); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .duo-stand-row[aria-pressed="true"] { border-color: var(--btn); box-shadow: 0 0 0 1px var(--btn); }
 .duo-stand-ok { --c: var(--ok-edge); } .duo-stand-bad { --c: var(--bad-edge); } .duo-stand-warn { --c: var(--warn-edge); } .duo-stand-local { --c: var(--muted); }
+
+/* Live fleet summary in the existing navigation bar. */
+.fleet-status { position: relative; }
+.fleet-status summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  padding-inline: 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink); cursor: pointer;
+  font-size: var(--fs-sm); font-variant-numeric: tabular-nums; list-style: none;
+}
+.fleet-status summary::-webkit-details-marker { display: none; }
+.fleet-status summary:focus-visible { outline: 3px solid var(--focus); }
+.fleet-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.fleet-dot.bad { background: var(--bad-edge); }
+.fleet-dot.warn { background: var(--warn-edge); }
+.fleet-dot.ok { background: var(--ok-edge); }
+.fleet-status-panel {
+  position: absolute; inset-block-start: 100%; inset-inline-end: 0; z-index: 20;
+  display: grid; gap: 8px; width: min(280px, 80vw); padding: 16px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--card); color: var(--ink); box-shadow: var(--shadow);
+}
+.fleet-status-panel span { font-size: var(--fs-sm); color: var(--muted); }

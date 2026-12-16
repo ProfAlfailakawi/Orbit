@@ -6,6 +6,7 @@ struct OrbitScreen: View {
     @ObservedObject private var native = OrbitNative.shared
     @Environment(\.oEnglish) private var en
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showRuns = false
     @State private var selectedId: String?
     @State private var copied: String?
     @State private var copyTask: Task<Void, Never>?
@@ -57,6 +58,15 @@ struct OrbitScreen: View {
             GeometryReader { _ in Color.clear }.frame(height: 0)
             VStack(spacing: KitTheme.Space.l) {
                 OBanners(data: d)
+                if !d.demo {
+                    Button { showRuns = true } label: {
+                        Label(ot("تابع عملية نشر أو بناء", "Track a deployment or build"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(.bordered)
+                    .sheet(isPresented: $showRuns) {
+                        if #available(iOS 16.2, *) { OrbitRunPicker(rows: d.rows, english: en) }
+                    }
+                }
                 if d.rows.isEmpty {
                     OEmptyState(symbol: "circle.dotted.circle", title: ot("لا توجد برامج بعد", "No programs yet"),
                                 message: ot("أضف أول برنامج من «برامجك» وسيبدأ أوربت مراقبته.", "Add your first program from “Programs” and Orbit starts watching it."),
@@ -267,6 +277,66 @@ struct OExplanationCard: View {
             .kitCard()
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+struct OrbitRunPicker: View {
+    let rows: [ORow]
+    let english: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var list: OrbitRunTracking.List?
+    @State private var loading = false
+    @State private var failed = false
+    @State private var selected: ORow?
+    private func say(_ ar: String, _ en: String) -> String { english ? en : ar }
+    var body: some View {
+        NavigationStack {
+            List {
+                if let selected {
+                    Section(selected.name) {
+                        if loading { ProgressView() }
+                        else if failed { Text(say("تعذر تحميل العمليات", "Could not load runs")) }
+                        else if let list, list.runs.isEmpty { Text(say("لا عمليات جارية", "No active runs")) }
+                        else if let list {
+                            ForEach(list.runs) { run in
+                                Button {
+                                    if #available(iOS 16.2, *) {
+                                        if OrbitRunTracking.start(run, platform: selected.id, project: list.project, english: english) { dismiss() }
+                                        else { failed = true }
+                                    }
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(run.workflow)
+                                        Text(run.phase == "queued" ? say("في الانتظار", "Queued") : say("جارٍ التنفيذ", "Running"))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(rows.filter { $0.tone != .local }) { row in
+                        Button(row.name) {
+                            selected = row; list = nil; failed = false; loading = true
+                            Task {
+                                if #available(iOS 16.2, *) { list = await OrbitRunTracking.list(row.id) }
+                                failed = list == nil; loading = false
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(say("متابعة العمليات", "Track runs"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(say("إغلاق", "Close")) { dismiss() } }
+                if selected != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(say("البرامج", "Programs")) { selected = nil; list = nil }
+                    }
+                }
+            }
         }
     }
 }

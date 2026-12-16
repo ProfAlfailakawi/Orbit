@@ -40,8 +40,21 @@ public sealed partial class MainWindow : Window
       window.__windowsDesktopBridgeInstalled = true;
       if (__WIJAHA_WINDOWS__) window.__wijahaWindowsShell = true;
       if (__SCHEDULE_WINDOWS__) window.__scheduleWindowsShell = true;
+      if (__ORBIT_WINDOWS__) window.__orbitWindowsShell = true;
       const send = () => {
         try {
+          if (window.__orbitWindowsShell) {
+            const snapshot = window.__nativeData;
+            const valid = snapshot?.v === 1 && snapshot.authenticated === true &&
+              snapshot.demo === false && snapshot.loaded === true && snapshot.online === true &&
+              snapshot.stateError === null && snapshot.watch?.stale !== true &&
+              Number.isFinite(snapshot.lastCheckAt) && Date.now() - snapshot.lastCheckAt >= 0 &&
+              Date.now() - snapshot.lastCheckAt < 1800000 &&
+              Number.isSafeInteger(snapshot.summary?.bad) && snapshot.summary.bad >= 0 &&
+              Number.isSafeInteger(snapshot.summary?.warn) && snapshot.summary.warn >= 0;
+            window.chrome.webview.postMessage(JSON.stringify({ type: 'orbit-status',
+              data: valid ? { bad: snapshot.summary.bad, warn: snapshot.summary.warn, checkedAt: snapshot.lastCheckAt } : null }));
+          }
           const native = window.__nativeNav || {};
           const items = Array.isArray(native.items) ? native.items.slice(0, 100).map(item => ({
             id: String(item?.id ?? ''), label: String(item?.label ?? ''),
@@ -224,6 +237,7 @@ public sealed partial class MainWindow : Window
             core.WebMessageReceived += Core_WebMessageReceived;
             var bridgeScript = NativeBridgeScript
                 .Replace("__WIJAHA_WINDOWS__", _settings.NativeAuthMode == "wijaha-pkce" ? "true" : "false")
+                .Replace("__ORBIT_WINDOWS__", Uri.TryCreate(_settings.StartUrl, UriKind.Absolute, out var start) && start.Host == "orbitq8.web.app" ? "true" : "false")
                 .Replace("__SCHEDULE_WINDOWS__", _settings.NativeAuthMode == "schedulekw-handoff" ? "true" : "false");
             await core.AddScriptToExecuteOnDocumentCreatedAsync(bridgeScript);
             if (_settings.NativeAuthMode == "admin-google-pkce")
@@ -239,6 +253,8 @@ public sealed partial class MainWindow : Window
 
     private void Core_NavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
+        if (Uri.TryCreate(_settings.StartUrl, UriKind.Absolute, out var start) && start.Host == "orbitq8.web.app")
+            Title = _settings.DisplayName;
         LoadingOverlay.Visibility = Visibility.Visible;
         SetErrorOverlayVisibility(Visibility.Collapsed);
         if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri)) return;
@@ -437,6 +453,21 @@ public sealed partial class MainWindow : Window
             using var message = JsonDocument.Parse(args.TryGetWebMessageAsString());
             var root = message.RootElement;
             var type = ReadString(root, "type");
+            if (type == "orbit-status" && Uri.TryCreate(_settings.StartUrl, UriKind.Absolute, out var orbitStart) &&
+                orbitStart.Host == "orbitq8.web.app" && Uri.TryCreate(args.Source, UriKind.Absolute, out var source) &&
+                source.Scheme == "https" && source.Host == orbitStart.Host)
+            {
+                var status = "لا توجد قراءة حديثة";
+                if (root.TryGetProperty("data", out var snapshot) && snapshot.ValueKind == JsonValueKind.Object &&
+                    snapshot.TryGetProperty("checkedAt", out var checkedAt) && checkedAt.TryGetInt64(out var checkedMs) &&
+                    checkedMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() &&
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - checkedMs < 1800000 &&
+                    snapshot.TryGetProperty("bad", out var bad) && bad.TryGetInt32(out var badCount) && badCount >= 0 &&
+                    snapshot.TryGetProperty("warn", out var warn) && warn.TryGetInt32(out var warnCount) && warnCount >= 0)
+                    status = badCount > 0 ? $"أعطال نشطة: {badCount}" : warnCount > 0 ? $"تنبيهات: {warnCount}" : "الأنظمة مستقرة";
+                Title = $"{_settings.DisplayName} · {status}";
+                return;
+            }
             if (type == "wijaha-google-signin" && _settings.NativeAuthMode == "wijaha-pkce")
             {
                 _ = StartWijahaSignInAsync();
