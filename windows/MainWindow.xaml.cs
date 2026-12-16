@@ -53,7 +53,7 @@ public sealed partial class MainWindow : Window
               Number.isSafeInteger(snapshot.summary?.bad) && snapshot.summary.bad >= 0 &&
               Number.isSafeInteger(snapshot.summary?.warn) && snapshot.summary.warn >= 0;
             window.chrome.webview.postMessage(JSON.stringify({ type: 'orbit-status',
-              data: valid ? { bad: snapshot.summary.bad, warn: snapshot.summary.warn } : null }));
+              data: valid ? { bad: snapshot.summary.bad, warn: snapshot.summary.warn, checkedAt: snapshot.lastCheckAt } : null }));
           }
           const native = window.__nativeNav || {};
           const items = Array.isArray(native.items) ? native.items.slice(0, 100).map(item => ({
@@ -459,6 +459,9 @@ public sealed partial class MainWindow : Window
             {
                 var status = "لا توجد قراءة حديثة";
                 if (root.TryGetProperty("data", out var snapshot) && snapshot.ValueKind == JsonValueKind.Object &&
+                    snapshot.TryGetProperty("checkedAt", out var checkedAt) && checkedAt.TryGetInt64(out var checkedMs) &&
+                    checkedMs <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() &&
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - checkedMs < 1800000 &&
                     snapshot.TryGetProperty("bad", out var bad) && bad.TryGetInt32(out var badCount) && badCount >= 0 &&
                     snapshot.TryGetProperty("warn", out var warn) && warn.TryGetInt32(out var warnCount) && warnCount >= 0)
                     status = badCount > 0 ? $"أعطال نشطة: {badCount}" : warnCount > 0 ? $"تنبيهات: {warnCount}" : "الأنظمة مستقرة";
