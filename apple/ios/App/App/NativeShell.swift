@@ -101,6 +101,8 @@ final class ShellModel: ObservableObject {
         return destinations.first { $0.id == id }?.label ?? brandName
     }
 
+    /// The sidebar's «شاشة القفل» row is chosen: the detail column shows that page over the web view.
+    @Published var lockScreenShown = false
     var placement: ShellPlacement = .bare {
         didSet { if placement != oldValue { pushPlacement() } }
     }
@@ -148,7 +150,8 @@ final class ShellModel: ObservableObject {
         }
         if list != rawDestinations { rawDestinations = list; relabel() }
         let a = dict["active"] as? String
-        if a != active { active = a }
+        // A page that moved on its own comes back into view.
+        if a != active { active = a; lockScreenShown = false }
         if !wasSignedIn && signedIn {
             pageReady = true
             installNotificationActions()
@@ -331,6 +334,7 @@ final class ShellModel: ObservableObject {
         DuoTabLoading.shared.track(bridge.webView)
     }
     func openSearch() {
+        lockScreenShown = false
         run("window.__nativeShell && window.__nativeShell.search()")
         DuoTabLoading.shared.track(bridge.webView)
     }
@@ -375,6 +379,8 @@ enum ShellScript {
     static let handlerName = "nativeShell"
     static let moreID = "__more"
     static let accountID = "__account"
+    /// The native «شاشة القفل» page: not a page of the site, so the web view is never asked for it.
+    static let lockID = "__lock"
     static let searchID = "__search"
     /// Read at document start so a reload keeps the right chrome hidden.
     static var placement: ShellPlacement = .bare
@@ -928,10 +934,15 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: Binding(get: { model.active }, set: choose)) {
+            List(selection: Binding(get: { model.lockScreenShown ? ShellScript.lockID : model.active }, set: choose)) {
                 ForEach(model.grouped(model.destinations), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
+                    }
+                }
+                if native.freshData?.demo != true {
+                    Section {
+                        OrbitLockScreenRow(english: model.english).tag(Optional(ShellScript.lockID))
                     }
                 }
                 if !model.hasAccountDestination {
@@ -953,11 +964,30 @@ struct SplitShell: View {
             // whole screen and keeps clear of the clock column itself, so its spine lands on the fold.
             OrbitContent(model: model, id: model.active ?? "", placement: .split,
                          ignoredEdges: Self.isDuoWide(size) && visibility == .detailOnly ? .all : .vertical)
+                .environment(\.oInSplit, true)
+                .accessibilityHidden(model.lockScreenShown)
                 // Only over the web page: a native screen has its own navigation bar, with the system's sidebar button.
                 .duoMenuBar(shown: visibility == .detailOnly && !native.showsNative(for: model.active),
                             title: model.label(for: model.active ?? "orbit"),
                             open: { selectionHaptic(); withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } },
                             trailing: { OrbitWebRailButtons() })
+                // Over the page, not instead of it: the one web view stays where it is underneath.
+                .overlay {
+                    if model.lockScreenShown {
+                        NavigationStack {
+                            OrbitCardsScreen()
+                                .environment(\.oEnglish, model.english)
+                                .toolbar {
+                                    ToolbarItem(placement: .navigationBarLeading) {
+                                        if visibility == .detailOnly {
+                                            Button { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } } label: { Image(systemName: "sidebar.leading") }
+                                                .accessibilityLabel(model.say("القائمة", "Menu"))
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                }
         }
         .navigationSplitViewStyle(.balanced)
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
@@ -989,7 +1019,18 @@ struct SplitShell: View {
 
     private func choose(_ id: String?) {
         guard let id else { return }
-        if id != ShellScript.accountID && id == model.active { return }
+        let wasOnLockPage = model.lockScreenShown
+        model.lockScreenShown = id == ShellScript.lockID
+        if id == ShellScript.lockID {
+            selectionHaptic()
+            if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+            return
+        }
+        if id != ShellScript.accountID && id == model.active {
+            // Back from «شاشة القفل» to the page that was under it.
+            if wasOnLockPage { selectionHaptic(); if overlaysPage { visibility = .detailOnly } }
+            return
+        }
         selectionHaptic()
         model.openDestination(id)
         if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }
