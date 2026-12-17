@@ -182,7 +182,8 @@ enum GlanceSilent {
     static func isRefresh(_ userInfo: [AnyHashable: Any]) -> Bool { (userInfo["glance"] as? Int) == 1 }
 }
 
-#if canImport(WidgetKit)
+// WidgetKit's push types arrive with the Swift 6.2 SDKs; an older Xcode builds everything else.
+#if canImport(WidgetKit) && compiler(>=6.2)
 /// What an app's `WidgetPushHandler` calls: the token is kept for the next reading, which carries it to the server.
 @available(iOS 26.0, macOS 26.0, *)
 enum GlancePush {

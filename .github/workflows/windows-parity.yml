@@ -124,6 +124,7 @@ jobs:
               "src/native/nativeData.ts",
               "src/server/widgetRoutes.ts",
           }
+          import re
           section = re.search(r"(?im)^## Windows exception\s*\n([^#]+)", os.environ.get("PR_BODY", ""))
           reason = section.group(1).strip() if section else ""
           widget_only = all(p in widget_files for p in changed if PurePosixPath(p).suffix.lower() not in docs)
