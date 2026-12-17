@@ -36,7 +36,9 @@ private struct OrbitCardsPage: View {
 
     var body: some View {
         LiveScreenPage(tint: KitTheme.brand, summary: OrbitCardWords.pageSummary(english: english),
-                       privacy: OrbitCardWords.pagePrivacy(english: english), model: model) {
+                       privacy: OrbitCardWords.pagePrivacy(english: english), model: model,
+                       // Quiet hours and the sound switch also silence the ordinary notification.
+                       notificationSound: OrbitCardKinds.incident) {
             sample
         }
     }

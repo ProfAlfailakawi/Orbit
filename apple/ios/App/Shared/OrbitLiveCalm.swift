@@ -87,8 +87,7 @@ enum OrbitCardWords {
         pick(english, "تظهر البطاقة حين يتوقف برنامج، أو حين تتابع عملية نشر أو بناء.", "A card appears when a program is down, or while you track a deployment or build.")
     }
     static func pagePrivacy(english: Bool) -> String {
-        pick(english, "أعداد وأوقات، بلا روابط ولا بيانات دخول. صوت التنبيه وساعات الهدوء يشملان الإشعار العادي أيضًا.",
-             "Counts and times, no links or sign-in details. The alert sound and quiet hours cover the ordinary notification too.")
+        pick(english, "أعداد وأوقات، بلا روابط ولا بيانات دخول.", "Counts and times, no links or sign-in details.")
     }
     static func runsOff(english: Bool) -> String {
         pick(english, "المتابعة على شاشة القفل متوقفة. فعّلها من «شاشة القفل».", "Tracking on the Lock Screen is off. Turn it on in \"Lock Screen\".")
