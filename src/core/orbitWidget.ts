@@ -7,7 +7,7 @@
  */
 import { displayName } from './displayName.ts';
 import type { ProgramRow } from './fleetStatus.ts';
-import { createGlance, glanceApns, type GlancePushResult, type GlanceStore } from './widgetGlance.ts';
+import { createGlance, glanceApns, type GlancePushResult, type GlanceStore, glanceSha, validGlanceKey } from './widgetGlance.ts';
 
 export const ORBIT_WIDGET_OWNER = 'operator';
 export const MAX_WIDGET_PROGRAMS = 30;
@@ -137,7 +137,15 @@ export function createOrbitWidget(options: {
     return run;
   }
 
-  return { ...glance, observe, scope: options.scope };
+  /** A key nobody holds costs one read and never a write. */
+  async function revoke(key: string) {
+    if (validGlanceKey(key) && await options.store.get(glanceSha(key))) return glance.revoke(key);
+    return { status: 200, body: { ok: true } };
+  }
+  /** The ids of the keys in use (never the keys), so the routes can tell a real widget from noise. */
+  const ids = async () => (await options.store.byOwner(ORBIT_WIDGET_OWNER)).map(entry => entry.id);
+
+  return { ...glance, revoke, ids, observe, scope: options.scope };
 }
 
 export { glanceApns };

@@ -59,7 +59,7 @@ enum OrbitTimeline {
     }
 
     static func timeline(chosen: String? = nil) async -> Timeline<OrbitEntry> {
-        let answer = await GlanceSource<OrbitGlance>.orbit.refresh()
+        let answer = await GlanceSource<OrbitGlance>.orbit.renew()
         let now = Date(), found = current(), first = entry(now: now, chosen: chosen)
         let dates = GlanceSchedule.dates(now: now, updatedAt: found?.checkedAt, limits: OrbitGlance.limits, moments: OrbitGlance.hourTurns(after: now))
         let entries = dates.map { date -> OrbitEntry in
@@ -96,7 +96,10 @@ struct OrbitProvider: TimelineProvider {
 @available(iOS 26.0, *)
 struct OrbitWidgetPush: WidgetPushHandler {
     func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
-        GlancePush.changed(pushInfo, source: GlanceSource<OrbitGlance>.orbit)
+        // Like GlancePush.changed, through `renew` so a refused key takes the old names with it.
+        let source = GlanceSource<OrbitGlance>.orbit
+        source.vault.set(.push, text: pushInfo.token.map { String(format: "%02x", $0) }.joined())
+        Task { _ = await source.renew() }
     }
 }
 
@@ -325,7 +328,8 @@ struct OrbitProgramWidget: Widget {
         }
         .configurationDisplayName("برنامج محدد · One program")
         .description("حالة برنامج تختاره وآخر فحص له. · One program and its last check.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        // Medium only: a small widget also goes to CarPlay and StandBy, and this one carries a name.
+        .supportedFamilies([.systemMedium])
         .accountCarPlayPolicy()
         .orbitPush()
     }
@@ -334,8 +338,8 @@ struct OrbitProgramWidget: Widget {
 struct OrbitProgramView: View {
     let entry: OrbitEntry
     var body: some View {
-        OrbitInked { ink, family in
-            OrbitProgramFace(state: entry.state, now: entry.date, chosen: entry.chosen, wide: family == .systemMedium, ink: ink)
+        OrbitInked { ink, _ in
+            OrbitProgramFace(state: entry.state, now: entry.date, chosen: entry.chosen, ink: ink)
                 .privacySensitive(entry.state != .signedOut)
         }
     }

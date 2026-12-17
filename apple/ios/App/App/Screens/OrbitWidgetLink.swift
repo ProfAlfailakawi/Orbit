@@ -48,9 +48,11 @@ final class OrbitWidgetLink {
     @discardableResult func refresh(force: Bool = false) async -> Bool {
         guard force || Date().timeIntervalSince(refreshedAt) > 60 else { return false }
         refreshedAt = Date()
-        guard case .reading? = await GlanceSource<OrbitGlance>.orbit.refresh() else { return false }
-        WidgetCenter.shared.reloadAllTimelines()
-        return true
+        switch await GlanceSource<OrbitGlance>.orbit.renew() {
+        case .reading?: WidgetCenter.shared.reloadAllTimelines(); return true
+        case .refused?: WidgetCenter.shared.reloadAllTimelines(); return false
+        default: return false
+        }
     }
 
     /// Nothing of the last person stays: the reading goes at once, then the key is withdrawn (told to the server until it answers).

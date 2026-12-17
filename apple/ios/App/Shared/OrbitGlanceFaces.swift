@@ -213,12 +213,11 @@ struct OrbitDayFace: View {
     }
 }
 
-/// One program the person chose: in its orbit, or out of it.
+/// One program the person chose: in its orbit, or out of it. Medium size only (it carries the name).
 struct OrbitProgramFace: View {
     let state: OrbitGlanceState
     let now: Date
     var chosen: String? = nil
-    var wide = false
     let ink: OrbitInk
 
     var body: some View {
@@ -240,14 +239,7 @@ struct OrbitProgramFace: View {
             if missing { Text(OrbitGlanceWords.say("اختيارك غير موجود، هذا تلقائي", "Choice gone, automatic", en)).font(.caption2).foregroundStyle(ink.muted).lineLimit(2).minimumScaleFactor(0.8) }
         }
         let art = OrbitSystemArt(tones: [p.tone], overall: p.tone, ink: ink).opacity(state.old ? 0.45 : 1)
-        return Group {
-            if wide {
-                HStack(spacing: 8) { words.frame(maxWidth: .infinity, alignment: .leading); art.frame(width: 140) }
-            } else {
-                VStack(alignment: .leading, spacing: 2) { art.frame(maxHeight: .infinity); words }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
+        return HStack(spacing: 8) { words.frame(maxWidth: .infinity, alignment: .leading); art.frame(width: 140) }
     }
     private func stale(_ en: Bool) -> String {
         if case .reading(_, _, let at) = state { return OrbitGlanceWords.stale(at, now: now, english: en) }

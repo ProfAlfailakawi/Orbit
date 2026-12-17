@@ -124,13 +124,12 @@ final class OrbitGlanceTests: XCTestCase {
                 for (size, points) in sizes.prefix(3) {
                     try draw("day-\(size)-\(state)-\(mode)", points, light: light) { OrbitDayFace(state: value, now: now, size: size, ink: $0) }
                 }
-                try draw("program-small-\(state)-\(mode)", sizes[0].1, light: light) { OrbitProgramFace(state: value, now: now, ink: $0) }
-                try draw("program-medium-\(state)-\(mode)", sizes[1].1, light: light) { OrbitProgramFace(state: value, now: now, chosen: "gone", wide: true, ink: $0) }
+                try draw("program-medium-\(state)-\(mode)", sizes[1].1, light: light) { OrbitProgramFace(state: value, now: now, chosen: "gone", ink: $0) }
                 try draw("car-\(state)-\(mode)", sizes[0].1, light: light) { OrbitCarFace(state: value, ink: $0) }
             }
         }
         try draw("status-small-tinted", sizes[0].1, light: false, plain: true) { OrbitStatusFace(state: fresh, now: now, ink: $0) }
         try draw("day-medium-tinted", sizes[1].1, light: false, plain: true) { OrbitDayFace(state: fresh, now: now, ink: $0) }
-        XCTAssertEqual(drawn, states.count * 20 + 2)
+        XCTAssertEqual(drawn, states.count * 18 + 2)
     }
 }

@@ -123,6 +123,37 @@ test('the routes: only a key reads, a withdrawn key is refused', async () => {
   } finally { server.close(); }
 });
 
+test('unknown keys cannot starve a real widget, and revoking one writes nothing', async () => {
+  const { store } = memoryStore();
+  let removes = 0;
+  const remove = store.remove;
+  store.remove = async id => { removes += 1; await remove(id); };
+  const widget = createOrbitWidget({
+    store, rows: () => [row('a', 'ok')], since: () => null, send: async () => ({ sent: true }),
+    memory: { load: async () => undefined, save: async () => {} }, scope: () => 's', now: () => NOW,
+  });
+  const key = 'c'.repeat(64);
+  await widget.enroll({ key, owner: 'operator', scope: 's', language: 'ar', deviceId: 'phone' });
+  const app = express();
+  app.use(express.json());
+  registerWidgetKeyRoutes(app, widget);
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/widget/`;
+  const post = async (path: string, k: string) => (await fetch(base + path, { method: 'POST', headers: { authorization: `Bearer ${k}` } })).status;
+  const noise = (i: number) => i.toString(16).padStart(64, '0');
+  try {
+    let last = 0;
+    for (let i = 1; i <= 70; i += 1) last = await post('snapshot', noise(i));
+    assert.equal(last, 429);
+    assert.equal(await post('snapshot', key), 200);
+    for (let i = 1; i <= 40; i += 1) last = await post('revoke', noise(i));
+    assert.equal(last, 429);
+    assert.equal(removes, 0);
+    assert.equal(await post('revoke', key), 200);
+    assert.equal(removes, 1);
+  } finally { server.close(); }
+});
+
 test('the APNs refresh carries no data and tries the other environment once', async () => {
   const calls: Array<{ env: string; headers: Record<string, string>; body: string }> = [];
   const result = await sendApnsGlance('widgets', 'e'.repeat(64), async (_t, headers, body, env) => {

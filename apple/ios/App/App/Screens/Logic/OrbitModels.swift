@@ -163,8 +163,13 @@ enum OGate {
               let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
         return (o["gate"] as? String) == "out"
     }
-    /// A gate means the person is no longer the one whose reading is on disk.
-    static func forgetsReading(_ json: String?) -> Bool { isOut(json) }
+    /// A gate means the person is no longer the one whose reading is on disk, unless the server never answered about the
+    /// session (`checked: false`, still asking or offline).
+    static func forgetsReading(_ json: String?) -> Bool {
+        guard isOut(json), let data = json?.data(using: .utf8),
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return (o["checked"] as? Bool) != false
+    }
 }
 
 // MARK: - Actions and answers

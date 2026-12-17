@@ -54,6 +54,8 @@ final class OrbitModelTests: XCTestCase {
         XCTAssertTrue(OGate.isOut("{\"v\":1,\"gate\":\"out\"}"))
         XCTAssertFalse(OGate.isOut(reading()))
         XCTAssertTrue(OGate.forgetsReading("{\"gate\":\"out\"}"))
+        XCTAssertTrue(OGate.forgetsReading("{\"gate\":\"out\",\"checked\":true}"))
+        XCTAssertFalse(OGate.forgetsReading("{\"gate\":\"out\",\"checked\":false}"))
     }
 
     /// Encode then decode gives the same reading back (the disk cache stores exactly this).

@@ -60,6 +60,8 @@ export default function App() {
   const [isLocked, setIsLocked] = useState(true);
   // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
   const [sessionChecked, setSessionChecked] = useState(false);
+  // The server never answered about the session (offline, 5xx): the shell must not treat that as signing out.
+  const sessionFailed = useRef(false);
   const [passkeyInput, setPasskeyInput] = useState('');
   const [authError, setAuthError] = useState<Plain | null>(null);
   const [platforms, setPlatforms] = useState<PlatformRecord[]>([]);
@@ -281,13 +283,13 @@ export default function App() {
   }, [isLocked]);
 
   useEffect(() => {
-    apiFetch('/api/auth/session').then(r => r.json()).then(data => {
+    apiFetch('/api/auth/session').then(r => { if (!r.ok && r.status !== 401) throw new Error('SESSION_UNKNOWN'); return r.json(); }).then(data => {
       if (data.authenticated) setIsLocked(false);
       else {
         clearOrbitSessionToken();
         if (readDemoId()) { forgetDemoId(); setIsDemo(false); } // demo expired or switched off
       }
-    }).catch(() => {}).finally(() => setSessionChecked(true));
+    }).catch(() => { sessionFailed.current = true; }).finally(() => setSessionChecked(true));
   }, []);
 
   // No visible demo button: the isolated demo opens only when the reserved reviewer code is typed in the login field.
@@ -494,7 +496,8 @@ export default function App() {
   const mine = useMemo(() => platforms.filter(p => p.isCustomAdded && p.lifecycleState !== 'unlinked' && p.lifecycleState !== 'archived').map(p => ({ id: p.id, name: displayName(p) })), [platforms]);
   useEffect(() => {
     if (!publishesNativeData()) return;
-    if (isLocked) { clearNativeData(sessionChecked); return; }
+    if (isLocked) { clearNativeData(sessionChecked && !sessionFailed.current); return; }
+    sessionFailed.current = false;
     publishNativeData(buildNativeData({
       demo: isDemo, locale: document.documentElement.lang || 'ar', loaded: stateLoaded,
       stateError: stateError?.kind ?? null, stateErrorStatus: stateError?.status ?? null,
