@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1A5E00100000000000000AAA /* OrbitIncidentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00100000000000000001 /* OrbitIncidentViews.swift */; };
 		152D69F6BA5AA7D403FE823B /* OrbitShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9079B369403EC17242CB10 /* OrbitShared.swift */; };
 		1004FBB7EF789AA3321E9FD6 /* OrbitGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2434F430870ED78703B8E333 /* OrbitGlanceFaces.swift */; };
 		5EE74F048D869878A65C6681 /* OrbitGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C654653FDCD5DF7D8D6E60 /* OrbitGlanceArt.swift */; };
@@ -73,6 +74,7 @@
 		1A5E00120000000000000002 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00120000000000000001 /* LiveKitCalm.swift */; };
 		1A5E00130000000000000002 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00130000000000000001 /* LiveKitCalmState.swift */; };
 		1A5E00140000000000000002 /* LiveKitControlCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00140000000000000001 /* LiveKitControlCenter.swift */; };
+		17DDC563C29967D3FFA9CCB7 /* LiveKitScreenPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C40EA1ED426D7A3F18D875 /* LiveKitScreenPage.swift */; };
 		1A5E00210000000000000004 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00210000000000000001 /* LiveKitSeasons.swift */; };
 		1A5E00220000000000000004 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00220000000000000001 /* LiveKitCelebration.swift */; };
 		1A5E00230000000000000004 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */; };
@@ -251,6 +253,7 @@
 		1A5E00120000000000000001 /* LiveKitCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalm.swift; path = ../../LiveActivityKit/Sources/LiveKitCalm.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00130000000000000001 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalmState.swift; path = ../../LiveActivityKit/Sources/LiveKitCalmState.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00140000000000000001 /* LiveKitControlCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitControlCenter.swift; path = ../../LiveActivityKit/Sources/LiveKitControlCenter.swift; sourceTree = SOURCE_ROOT; };
+		C6C40EA1ED426D7A3F18D875 /* LiveKitScreenPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitScreenPage.swift; path = ../../LiveActivityKit/Sources/LiveKitScreenPage.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00210000000000000001 /* LiveKitSeasons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitSeasons.swift; path = ../../LiveActivityKit/Sources/LiveKitSeasons.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00220000000000000001 /* LiveKitCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebration.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebration.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebrationViews.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebrationViews.swift; sourceTree = SOURCE_ROOT; };
@@ -466,6 +469,7 @@
 				1A5E00120000000000000001 /* LiveKitCalm.swift */,
 				1A5E00130000000000000001 /* LiveKitCalmState.swift */,
 				1A5E00140000000000000001 /* LiveKitControlCenter.swift */,
+				C6C40EA1ED426D7A3F18D875 /* LiveKitScreenPage.swift */,
 				1A5E00210000000000000001 /* LiveKitSeasons.swift */,
 				1A5E00220000000000000001 /* LiveKitCelebration.swift */,
 				1A5E00230000000000000001 /* LiveKitCelebrationViews.swift */,
@@ -767,8 +771,10 @@
 			files = (
 				1A5E00110000000000000002 /* OrbitLiveCalm.swift in Sources */,
 				1A5E00120000000000000002 /* LiveKitCalm.swift in Sources */,
+				1A5E00100000000000000AAA /* OrbitIncidentViews.swift in Sources */,
 				1A5E00130000000000000002 /* LiveKitCalmState.swift in Sources */,
 				1A5E00140000000000000002 /* LiveKitControlCenter.swift in Sources */,
+				17DDC563C29967D3FFA9CCB7 /* LiveKitScreenPage.swift in Sources */,
 				1A5E00150000000000000002 /* OrbitCardsScreen.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
 				66970D0902F466AF04B45B56 /* NetworkWatcher.swift in Sources */,

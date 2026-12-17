@@ -54,11 +54,14 @@ enum OExplainState: Equatable {
 
 // MARK: - Language, direction, numbers
 
+private struct OInSplitKey: EnvironmentKey { static let defaultValue = false }
 private struct OEnglishKey: EnvironmentKey { static let defaultValue = false }
 private struct OEmbeddedKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     /// The page's language is English: the native screens follow it word for word (the kit's own words too).
     var oEnglish: Bool { get { self[OEnglishKey.self] } set { self[OEnglishKey.self] = newValue } }
+    /// Inside the split view's detail column (iPad, an open Duo): the sidebar is beside the screen.
+    var oInSplit: Bool { get { self[OInSplitKey.self] } set { self[OInSplitKey.self] = newValue } }
     /// «المزيد» pushes the screen inside its own stack, so the screen must not open another one.
     var oEmbedded: Bool { get { self[OEmbeddedKey.self] } set { self[OEmbeddedKey.self] = newValue } }
 }

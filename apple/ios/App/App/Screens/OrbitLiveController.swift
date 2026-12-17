@@ -57,7 +57,7 @@ final class OrbitLiveHost: LiveHost {
     func liveKey(_ attributes: OrbitIncidentAttributes) -> String { attributes.kind }
 
     func registration(_ activity: Activity<OrbitIncidentAttributes>, token: String) -> [String: String]? {
-        guard let key = OrbitLiveKey.read() else { return nil }
+        guard let key = OrbitLiveKey.read(), OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) else { return nil }
         let s = activity.content.state
         return ["key": key, "activityId": activity.id, "token": token, "since": String(Int(s.since.timeIntervalSince1970)),
                 "english": String(s.english), "names": String(!OrbitShared.readFocus().hideNames)]
@@ -66,7 +66,9 @@ final class OrbitLiveHost: LiveHost {
 
     func startRegistration(token: String) -> [String: String]? {
         let focus = OrbitShared.readFocus()
-        guard let key = OrbitLiveKey.read(), !focus.quietLockScreen else { return nil }
+        // Switched off on the «شاشة القفل» page: the server is never given the means to start a card.
+        guard let key = OrbitLiveKey.read(), !focus.quietLockScreen,
+              OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) else { return nil }
         return ["key": key, "token": token, "english": String(UserDefaults.standard.bool(forKey: Self.englishKey)), "names": String(!focus.hideNames)]
             .merging(OrbitCalm.wireBody()) { a, _ in a }
     }
@@ -139,7 +141,15 @@ enum OrbitLiveActivity {
     static func start() {
         #if canImport(ActivityKit)
         guard #available(iOS 16.2, *) else { return }
-        OrbitLiveHost.coordinator.start()
+        let kit = OrbitLiveHost.coordinator
+        kit.start()
+        enforceSwitches()
+        // A card the server started just before it heard of the switch leaves as soon as it arrives.
+        Task {
+            for await activity in Activity<OrbitIncidentAttributes>.activityUpdates {
+                if !OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) { kit.end(activity) }
+            }
+        }
         // The sound choices reach the server again (a change made offline, a new time zone); the server writes nothing when they are the same.
         postSettings()
         #endif
@@ -151,10 +161,26 @@ enum OrbitLiveActivity {
         guard #available(iOS 16.2, *) else { return }
         postSettings()
         let kit = OrbitLiveHost.coordinator
-        if !OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) { kit.endAll(); kit.removeStartRegistration(); return }
+        if !enforceSwitches() { return }
         kit.refreshStartRegistration()
         if let d = OrbitNative.shared.freshData { sync(with: d) }
         #endif
+    }
+
+    /// What is switched off leaves the Lock Screen now. False: the incident card is off (and the server is told to start none).
+    @available(iOS 16.2, *)
+    @discardableResult
+    private static func enforceSwitches() -> Bool {
+        if !OrbitCalm.settings.cardAllowed(kind: OrbitCardKinds.run) {
+            let key = OrbitLiveKey.read()
+            Task { for activity in Activity<OrbitRunAttributes>.activities { await OrbitRunTracking.stop(activity, key: key) } }
+        }
+        guard OrbitLiveRules.kindOn(hide: OrbitCalm.hideMemory, settings: OrbitCalm.settings) else {
+            OrbitLiveHost.coordinator.endAll()
+            OrbitLiveHost.coordinator.removeStartRegistration()
+            return false
+        }
+        return true
     }
 
     /// The APNs token arrives a moment before the web layer tells the server about it: the choices follow a little later.
@@ -181,7 +207,7 @@ enum OrbitLiveActivity {
         let kit = OrbitLiveHost.coordinator
         // Switched off in Settings: whatever is up leaves and the server stops.
         guard kit.enabled else { kit.endAll(); kit.removeStartRegistration(); return }
-        // Switched off in «بطاقات شاشة القفل», or stopped by the person's answer: the same, until they turn it back on.
+        // Switched off on the «شاشة القفل» page, or stopped by the person's answer: the same, until they turn it back on.
         let calm = OrbitCalm.settings, memory = OrbitCalm.hideMemory
         guard OrbitLiveRules.kindOn(hide: memory, settings: calm) else { kit.endAll(); kit.removeStartRegistration(); return }
         Task { await OrbitCalm.askIfPending() }
@@ -301,7 +327,8 @@ enum OrbitRunTracking {
         return try? JSONDecoder().decode(List.self, from: data)
     }
     static func start(_ run: Run, platform: String, project: String, english: Bool) -> Bool {
-        guard let key = OrbitLiveKey.read(), ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        guard let key = OrbitLiveKey.read(), ActivityAuthorizationInfo().areActivitiesEnabled,
+              OrbitCalm.settings.cardAllowed(kind: OrbitCardKinds.run) else { return false }
         if Activity<OrbitRunAttributes>.activities.contains(where: { $0.attributes.runId == platform + ":" + run.id }) { return true }
         let state = OrbitIncidentState(bad: 0, warn: 0, working: 0, total: 0,
             since: Date(timeIntervalSince1970: run.started / 1000), english: english, recovered: false,

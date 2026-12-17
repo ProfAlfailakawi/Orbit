@@ -1,16 +1,14 @@
 import SwiftUI
 
-// MARK: - «بطاقات شاشة القفل»: which card, which sound, quiet hours (the calm charter's one settings page)
+// MARK: - «شاشة القفل»: the one page for Orbit's cards (the shared look: `LiveScreenPage`)
 //
-// Mounted once, inside «الحساب» (the one place the person already manages alerts); it adds no search, help or bell, so it repeats
-// no control the screen or the Duo rail has. The kit's model and strings drive it, but the page is Orbit's own: the kit's page
-// also draws «إشعار عادي عند تعطيل البطاقة», a choice Orbit does not have (the ordinary notification is Account > «التنبيهات»),
-// so that section is simply not drawn here. The kit is not edited.
+// Opened from one row only: «الحساب» on the iPhone, the sidebar on iPad and an open Duo. The rules behind each switch are
+// the tested `OrbitCalmBook`; the server hears the change at once (`OrbitLiveActivity.settingsChanged`).
 
 struct OrbitCardsScreen: View {
     @Environment(\.oEnglish) private var en
 
-    var body: some View { OrbitCardsPage(english: en) }
+    var body: some View { OrbitCardsPage(english: en).id(en) }
 }
 
 /// Remembers the card switch as the page last saw it, so an edit to quiet hours cannot undo a «stop» answered meanwhile.
@@ -22,15 +20,13 @@ private struct OrbitCardsPage: View {
 
     init(english: Bool) {
         self.english = english
-        let memory = CardSwitchMemory(OrbitCalm.settings.cardAllowed(kind: OrbitCardKinds.incident))
-        var strings: LiveControlStrings = english ? .english : .arabic
-        strings.title = OrbitCardWords.settingsRowTitle(english: english)
-        strings.alertsFooter = OrbitCardWords.alertsFooter(english: english)
-        strings.quietFooter = OrbitCardWords.quietFooter(english: english)
+        let memory = CardSwitchMemory(OrbitCalm.book.chosen(OrbitCardKinds.incident))
         _model = StateObject(wrappedValue: LiveControlCenterModel(
             kinds: [LiveControlKind(kind: OrbitCardKinds.incident, title: OrbitCardWords.kindTitle(english: english),
-                                    detail: OrbitCardWords.kindDetail(english: english), symbol: "exclamationmark.octagon", hasAlert: true)],
-            settings: OrbitCalm.settings, english: english, strings: strings,
+                                    detail: OrbitCardWords.kindDetail(english: english), symbol: "exclamationmark.octagon", hasAlert: true),
+                    LiveControlKind(kind: OrbitCardKinds.run, title: OrbitCardWords.runTitle(english: english),
+                                    detail: OrbitCardWords.runDetail(english: english), symbol: "arrow.triangle.2.circlepath", hasAlert: false)],
+            settings: OrbitCalm.settings, english: english,
             onChange: { edited in
                 // The rules (a «stop» stands unless the card switch itself goes off to on) live in the tested book.
                 memory.on = OrbitCalm.book.saveEdit(edited, cardSwitchSeen: memory.on)
@@ -39,35 +35,39 @@ private struct OrbitCardsPage: View {
     }
 
     var body: some View {
-        let strings = model.strings
-        Form {
-            Section {
-                ForEach(model.kinds) { kind in
-                    Toggle(isOn: model.cardBinding(kind.kind)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label { Text(verbatim: kind.title) } icon: { Image(systemName: kind.symbol ?? "rectangle") }
-                            if let detail = kind.detail { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary) }
-                        }
-                    }
-                }
-            } header: { Text(verbatim: strings.cardsHeader) } footer: { Text(verbatim: strings.cardsFooter) }
-
-            Section {
-                ForEach(model.kinds.filter(\.hasAlert)) { kind in
-                    Toggle(isOn: model.alertBinding(kind.kind)) { Text(verbatim: OrbitCardWords.soundToggle(english: english)) }
-                }
-            } header: { Text(verbatim: strings.alertsHeader) } footer: { Text(verbatim: strings.alertsFooter) }
-
-            Section {
-                Toggle(isOn: model.quietEnabled) { Text(verbatim: strings.quietToggle) }
-                if model.settings.quiet.enabled {
-                    DatePicker(selection: model.quietStart, displayedComponents: .hourAndMinute) { Text(verbatim: strings.quietFrom) }
-                    DatePicker(selection: model.quietEnd, displayedComponents: .hourAndMinute) { Text(verbatim: strings.quietTo) }
-                }
-            } header: { Text(verbatim: strings.quietHeader) } footer: { Text(verbatim: strings.quietFooter) }
+        LiveScreenPage(tint: KitTheme.brand, summary: OrbitCardWords.pageSummary(english: english),
+                       privacy: OrbitCardWords.pagePrivacy(english: english), model: model,
+                       // Quiet hours and the sound switch also silence the ordinary notification.
+                       notificationSound: OrbitCardKinds.incident) {
+            sample
         }
-        .navigationTitle(Text(verbatim: strings.title))
-        .environment(\.layoutDirection, english ? .leftToRight : .rightToLeft)
-        .environment(\.locale, Locale(identifier: english ? "en_US" : "ar_KW@numbers=latn"))
+    }
+
+    /// The real incident card, with made-up counts.
+    @ViewBuilder private var sample: some View {
+        if #available(iOS 16.1, *) {
+            let now = Date()
+            OrbitIncidentLockScreen(state: OrbitIncidentState(bad: 1, warn: 0, working: 11, total: 12, since: now.addingTimeInterval(-6 * 60),
+                                                              english: english, recovered: false, checked: now), stale: false) {
+                OrbitActionRow(english: english) {
+                    OrbitActionLabel(role: .check, english: english)
+                } hide: {
+                    OrbitActionLabel(role: .hide, english: english)
+                }
+            }
+            .background(OrbitPalette.ground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+    }
+}
+
+/// The row that opens the page: in «الحساب» on the iPhone, in the sidebar on iPad and an open Duo.
+struct OrbitLockScreenRow: View {
+    let english: Bool
+    var body: some View {
+        HStack(spacing: 12) {
+            OGlyph(symbol: "lock.iphone", tint: KitTheme.brand)
+            Text(OrbitCardWords.settingsRowTitle(english: english)).foregroundStyle(KitTheme.textPrimary)
+            Spacer(minLength: 0)
+        }
     }
 }

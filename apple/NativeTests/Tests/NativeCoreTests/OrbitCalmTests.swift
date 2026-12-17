@@ -120,6 +120,34 @@ final class OrbitCalmTests: XCTestCase {
         XCTAssertEqual(relaunched.incidentSince, t0.timeIntervalSince1970)
     }
 
+    // MARK: The page's one main switch
+
+    func testTheMainSwitchOffKeepsTheChoicesAndSurvivesARelaunch() {
+        let d = defaults()
+        let b = book(d)
+        var off = b.settings; off.allOff = true
+        XCTAssertTrue(b.saveEdit(off, cardSwitchSeen: true), "the card's own switch is untouched")
+        let relaunched = book(d)
+        XCTAssertFalse(OrbitLiveRules.kindOn(hide: relaunched.hideMemory, settings: relaunched.settings))
+        XCTAssertNil(OrbitLiveRules.pick(since: t0, hide: relaunched.hideMemory, settings: relaunched.settings).primary)
+        XCTAssertFalse(relaunched.settings.cardAllowed(kind: OrbitCardKinds.run))
+        var on = relaunched.settings; on.allOff = false
+        XCTAssertTrue(relaunched.saveEdit(on, cardSwitchSeen: true))
+        XCTAssertTrue(OrbitLiveRules.kindOn(hide: relaunched.hideMemory, settings: relaunched.settings))
+        XCTAssertTrue(relaunched.settings.cardAllowed(kind: OrbitCardKinds.run))
+    }
+
+    func testTheMainSwitchDoesNotBringBackACardThePersonSwitchedOff() {
+        let b = book(defaults())
+        var card = b.settings; card.setCard(OrbitCardKinds.incident, on: false)
+        XCTAssertFalse(b.saveEdit(card, cardSwitchSeen: true))
+        var off = b.settings; off.allOff = true
+        XCTAssertFalse(b.saveEdit(off, cardSwitchSeen: false))
+        var on = b.settings; on.allOff = false
+        XCTAssertFalse(b.saveEdit(on, cardSwitchSeen: false))
+        XCTAssertFalse(OrbitLiveRules.kindOn(hide: b.hideMemory, settings: b.settings))
+    }
+
     // MARK: Rule 12: counters, by one static label
 
     func testCountersCountEachIncidentOnce_whoeverStartedTheCard() {
@@ -214,7 +242,8 @@ final class OrbitCalmTests: XCTestCase {
         let questions = [OrbitCardWords.stopQuestion(english: false), OrbitCardWords.stopQuestion(english: true)]
         var lines: [String] = questions.flatMap { [$0.text, $0.stop, $0.keep] }
         lines += [OrbitCardWords.kindTitle(english: false), OrbitCardWords.kindDetail(english: false), OrbitCardWords.kindTitle(english: true),
-                  OrbitCardWords.kindDetail(english: true), OrbitCardWords.settingsRowTitle(english: false), OrbitCardWords.settingsRowDetail(english: true)]
+                  OrbitCardWords.kindDetail(english: true), OrbitCardWords.settingsRowTitle(english: false), OrbitCardWords.runTitle(english: false), OrbitCardWords.runDetail(english: true),
+                  OrbitCardWords.pageSummary(english: false), OrbitCardWords.pagePrivacy(english: true), OrbitCardWords.runsOff(english: false)]
         for english in [false, true] {
             for bad in [0, 1, 2, 5, 12] {
                 for recovered in [false, true] {

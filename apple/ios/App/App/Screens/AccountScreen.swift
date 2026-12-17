@@ -6,6 +6,8 @@ import UIKit
 struct AccountScreen: View {
     @ObservedObject private var native = OrbitNative.shared
     @Environment(\.oEnglish) private var en
+    /// iPad and an open Duo: the sidebar carries «شاشة القفل», so the account page does not repeat it.
+    @Environment(\.oInSplit) private var inSplit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .title3) private var badge: CGFloat = 56
@@ -53,7 +55,7 @@ struct AccountScreen: View {
                 .accessibilityHint(ot("تلقائي يتبع مظهر الجهاز", "Automatic follows the device"))
             }
             if let push = d.push { alerts(push) }
-            if !d.demo { cardsLink }
+            if !d.demo && !inSplit { cardsLink }
             if d.canPasskeys {
                 Section(ot("الأمان", "Security")) {
                     Button { native.openPasskeys() } label: {
@@ -122,20 +124,14 @@ struct AccountScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Lock Screen cards (the calm charter's page: which cards, which alerts, quiet hours)
+    // MARK: «شاشة القفل» (the one row on the iPhone)
 
     private var cardsLink: some View {
         Section {
             NavigationLink {
                 OrbitCardsScreen()
             } label: {
-                HStack(spacing: 12) {
-                    OGlyph(symbol: "lock.rectangle.stack", tint: KitTheme.brand)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(OrbitCardWords.settingsRowTitle(english: en)).foregroundStyle(KitTheme.textPrimary)
-                        Text(OrbitCardWords.settingsRowDetail(english: en)).font(.footnote).foregroundStyle(KitTheme.textSecondary)
-                    }
-                }
+                OrbitLockScreenRow(english: en)
             }
             .frame(minHeight: 44)
         }
@@ -181,8 +177,8 @@ struct AccountScreen: View {
         } header: {
             Text(ot("التنبيهات", "Alerts"))
         } footer: {
-            Text(ot("هذا المفتاح يحدد هل تصل الإشعارات إلى هذا الجهاز أصلاً. صوتها وساعات الهدوء وبطاقة شاشة القفل في «بطاقات شاشة القفل» أدناه.",
-                    "This switch decides whether notifications reach this device at all. Their sound, quiet hours and the Lock Screen card are in \"Lock Screen cards\" below."))
+            Text(ot("هذا المفتاح يحدد هل تصل الإشعارات إلى هذا الجهاز أصلاً. صوتها وساعات الهدوء في «شاشة القفل».",
+                    "This switch decides whether notifications reach this device at all. Their sound and quiet hours are in \"Lock Screen\"."))
         }
     }
 

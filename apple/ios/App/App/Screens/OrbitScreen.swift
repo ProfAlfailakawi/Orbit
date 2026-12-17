@@ -294,7 +294,9 @@ struct OrbitRunPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if let selected {
+                if !OrbitCalm.settings.cardAllowed(kind: OrbitCardKinds.run) {
+                    Label(OrbitCardWords.runsOff(english: english), systemImage: "lock.iphone")
+                } else if let selected {
                     Section(selected.name) {
                         if loading { ProgressView() }
                         else if failed { Text(say("تعذر تحميل العمليات", "Could not load runs")) }

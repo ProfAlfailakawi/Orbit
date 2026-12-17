@@ -15,6 +15,8 @@ import Foundation
 enum OrbitCardKinds {
     /// The one kind this app registers with the calm kit (hide memory, the person's switches, the counters). A static label.
     static let incident = "incident"
+    /// A deployment or build the person chose to follow. A switch only: it makes no sound and is not counted.
+    static let run = "run"
     static let all: Set<String> = [incident]
     /// The kinds that may make a sound at their decisive moment.
     static let withAlert: Set<String> = [incident]
@@ -76,16 +78,20 @@ enum OrbitCardWords {
     static func kindDetail(english: Bool) -> String {
         pick(english, "تظهر حين يتوقف برنامج، وتختفي حين يعود للعمل.", "Appears when a program stops, and goes when it is back.")
     }
-    static func soundToggle(english: Bool) -> String { pick(english, "صوت عند توقف برنامج", "Sound when a program stops") }
-    static func alertsFooter(english: Bool) -> String {
-        pick(english, "يشمل صوت البطاقة وصوت الإشعار العادي لهذا الجهاز. إن أطفأته تصل الرسائل بصمت. وصول الإشعارات نفسه يُضبط من «التنبيهات» في «الحساب».",
-             "Covers the card's sound and this device's ordinary notification sound. Off, messages still arrive, silently. Whether notifications arrive at all is the \"Alerts\" switch in Account.")
+    static func settingsRowTitle(english: Bool) -> String { pick(english, "شاشة القفل", "Lock Screen") }
+    static func runTitle(english: Bool) -> String { pick(english, "متابعة نشر أو بناء", "A deployment or build you follow") }
+    static func runDetail(english: Bool) -> String {
+        pick(english, "بعد أن تختار «متابعة»، حتى تنتهي العملية.", "After you choose to track it, until it finishes.")
     }
-    static func quietFooter(english: Bool) -> String {
-        pick(english, "في هذه الساعات تتحدث البطاقة والإشعار العادي بصمت، بلا صوت.", "In these hours the card and the ordinary notification arrive silently, with no sound.")
+    static func pageSummary(english: Bool) -> String {
+        pick(english, "تظهر البطاقة حين يتوقف برنامج، أو حين تتابع عملية نشر أو بناء.", "A card appears when a program is down, or while you track a deployment or build.")
     }
-    static func settingsRowTitle(english: Bool) -> String { pick(english, "بطاقات شاشة القفل", "Lock Screen cards") }
-    static func settingsRowDetail(english: Bool) -> String { pick(english, "أي بطاقة تظهر، وساعات الهدوء", "Which cards, and quiet hours") }
+    static func pagePrivacy(english: Bool) -> String {
+        pick(english, "أعداد وأوقات، بلا روابط ولا بيانات دخول.", "Counts and times, no links or sign-in details.")
+    }
+    static func runsOff(english: Bool) -> String {
+        pick(english, "المتابعة على شاشة القفل متوقفة. فعّلها من «شاشة القفل».", "Tracking on the Lock Screen is off. Turn it on in \"Lock Screen\".")
+    }
 }
 
 // MARK: - What the phone remembers (pure, so it is tested: relaunch, hide, the one question, the counters)
@@ -127,6 +133,9 @@ struct OrbitCalmBook {
         get { store.defaults.bool(forKey: "\(store.prefix).calm.askPending") }
         nonmutating set { store.defaults.set(newValue, forKey: "\(store.prefix).calm.askPending") }
     }
+
+    /// The person's own choice for one kind, whatever the page's main switch says (which keeps the choices).
+    func chosen(_ kind: String) -> Bool { !settings.disabledCards.contains(kind) }
 
     func record(_ event: LiveMetrics.Event) {
         var m = metrics
@@ -176,11 +185,11 @@ struct OrbitCalmBook {
     @discardableResult
     func saveEdit(_ edited: LiveCalmSettings, cardSwitchSeen: Bool) -> Bool {
         var next = edited
-        let before = settings.cardAllowed(kind: OrbitCardKinds.incident)
-        if edited.cardAllowed(kind: OrbitCardKinds.incident) == cardSwitchSeen {
+        let before = chosen(OrbitCardKinds.incident)
+        if !edited.disabledCards.contains(OrbitCardKinds.incident) == cardSwitchSeen {
             next.setCard(OrbitCardKinds.incident, on: before)
         }
-        let after = next.cardAllowed(kind: OrbitCardKinds.incident)
+        let after = !next.disabledCards.contains(OrbitCardKinds.incident)
         settings = next
         if !before && after { turnedOn() }
         return after
@@ -189,7 +198,7 @@ struct OrbitCalmBook {
     /// The control centre turned the card back on: a «stop» once answered is taken back too.
     func turnedOn() {
         var s = settings
-        if !s.cardAllowed(kind: OrbitCardKinds.incident) { s.setCard(OrbitCardKinds.incident, on: true); settings = s }
+        if s.disabledCards.contains(OrbitCardKinds.incident) { s.setCard(OrbitCardKinds.incident, on: true); settings = s }
         var memory = hideMemory
         guard memory.stopped.contains(OrbitCardKinds.incident) else { return }
         memory.resume(kind: OrbitCardKinds.incident)
