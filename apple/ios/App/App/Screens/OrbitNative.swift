@@ -140,7 +140,10 @@ final class OrbitNative: ObservableObject {
         OrbitLiveActivity.sync(with: d)
         ensureLiveKey(then: d)
         OrbitWatchLink.shared.readingChanged(d)
-        if let b = OrbitBriefingBuild.make(from: d), !OrbitSpotlight.sameReading(b, lastBriefing) {
+        // The widgets' own reading, and a key so they can renew it while the app is closed. The signed-in page asks for it.
+        OrbitWidgetLink.shared.update(d) { [weak self] body in await self?.request("POST", "/api/widget/enroll", body: body)?.status }
+        // An unchanged reading is stamped again after a few minutes, so a widget knows it was confirmed.
+        if let b = OrbitBriefingBuild.make(from: d), !OrbitSpotlight.sameReading(b, lastBriefing) || b.updatedAt.timeIntervalSince(lastBriefing?.updatedAt ?? .distantPast) > 5 * 60 {
             lastBriefing = b
             OrbitShared.writeBriefing(b)
             WidgetCenter.shared.reloadAllTimelines()
@@ -176,7 +179,7 @@ final class OrbitNative: ObservableObject {
         lastBriefing = nil
         lastSpotlight = []
         OrbitShared.clear()
-        WidgetCenter.shared.reloadAllTimelines()
+        OrbitWidgetLink.shared.signedOut()
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [OrbitSpotlight.domain], completionHandler: nil)
     }
 

@@ -8,6 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		152D69F6BA5AA7D403FE823B /* OrbitShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9079B369403EC17242CB10 /* OrbitShared.swift */; };
+		1004FBB7EF789AA3321E9FD6 /* OrbitGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2434F430870ED78703B8E333 /* OrbitGlanceFaces.swift */; };
+		5EE74F048D869878A65C6681 /* OrbitGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C654653FDCD5DF7D8D6E60 /* OrbitGlanceArt.swift */; };
+		A5198A13C9C225CD32F0D32D /* OrbitGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E66669485D0548EEF6893D /* OrbitGlanceSource.swift */; };
+		C645A9DF574AB24C83903FCA /* OrbitGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8254485BE4A4F683B8E3D0E /* OrbitGlance.swift */; };
 		199948381591B6D62012F3DE /* KitMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ACC52F4CAB44228AE55D7B /* KitMotion.swift */; };
 		2541A1A23B9CBE83740F5E19 /* OrbitUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40FAC60555A222A6BDB0163B /* OrbitUI.swift */; };
 		D0E51C7A2F0A1B3C4D5E6F71 /* OrbitDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0E51C7A2F0A1B3C4D5E6F70 /* OrbitDesign.swift */; };
@@ -40,6 +44,10 @@
 		AD72849706D5D5112929EA03 /* KitAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFD4DC1A81108CC5A7C5E46 /* KitAPI.swift */; };
 		BAFE7B9745DBF0E6ADEAC396 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2EF265EE84CCEE19C6F366 /* NativeBridge.swift */; };
 		BC0F953C07D11F6C6AA0DC24 /* OrbitShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9079B369403EC17242CB10 /* OrbitShared.swift */; };
+		9352C107070AEF1B28258F48 /* OrbitGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2434F430870ED78703B8E333 /* OrbitGlanceFaces.swift */; };
+		18FBA7252C910E7DFAFA8E96 /* OrbitGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C654653FDCD5DF7D8D6E60 /* OrbitGlanceArt.swift */; };
+		4656891197B9D0DBB910B937 /* OrbitGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E66669485D0548EEF6893D /* OrbitGlanceSource.swift */; };
+		67E3BA378B4478FA383D78AE /* OrbitGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8254485BE4A4F683B8E3D0E /* OrbitGlance.swift */; };
 		BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEE3A01CC0DC2267B3D9593 /* OfflineBanner.swift */; };
 		C797E0485603904B5ACDA06A /* AccountScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44DB84DB93880AC0EE4BF72 /* AccountScreen.swift */; };
 		E614E5B6046027E1C6079BF1 /* OrbitNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = A716991783E66FA0D9665DA4 /* OrbitNative.swift */; };
@@ -47,8 +55,15 @@
 		E16E730A42D06CBBAB1FA8E7 /* OrbitBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90772909D3018D65094828AC /* OrbitBriefingBuild.swift */; };
 		5A1A0E0A5C0000000000A001 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1A0E0A5C0000000000A003 /* AppShortcuts.strings */; };
 		1A5E00010000000000000002 /* OrbitLiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00010000000000000001 /* OrbitLiveController.swift */; };
+		25685DC449A8A19BF87C514F /* OrbitWidgetLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DFFF311780371C0158AC45B /* OrbitWidgetLink.swift */; };
 		1A5E00020000000000000002 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00020000000000000001 /* LiveKitCore.swift */; };
+		D8D4725A351F66CB6D4829D4 /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		986A8ECBCC06578950D184BC /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
+		934BBB7985EBD549F8791AFC /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
 		1A5E00020000000000000003 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00020000000000000001 /* LiveKitCore.swift */; };
+		003057FD18A2F570348425FC /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		FFFE932BCB4AC4B8E7DA354C /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
+		0085E382C7ABE3EA707A041C /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
 		1A5E00030000000000000002 /* LiveKitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00030000000000000001 /* LiveKitCoordinator.swift */; };
 		1A5E00040000000000000002 /* LiveKitOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00040000000000000001 /* LiveKitOutbox.swift */; };
 		1A5E00050000000000000002 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00050000000000000001 /* LiveKitViews.swift */; };
@@ -195,6 +210,10 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		6D9079B369403EC17242CB10 /* OrbitShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitShared.swift; sourceTree = "<group>"; };
+		2434F430870ED78703B8E333 /* OrbitGlanceFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitGlanceFaces.swift; sourceTree = "<group>"; };
+		B2C654653FDCD5DF7D8D6E60 /* OrbitGlanceArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitGlanceArt.swift; sourceTree = "<group>"; };
+		56E66669485D0548EEF6893D /* OrbitGlanceSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitGlanceSource.swift; sourceTree = "<group>"; };
+		C8254485BE4A4F683B8E3D0E /* OrbitGlance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrbitGlance.swift; sourceTree = "<group>"; };
 		80FDE7490B7D060580A75BDB /* OrbitWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OrbitWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		85CCDB3732489B8EDB267EF7 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8A951660C3A348ECA59D59B6 /* NativeShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeShell.swift; sourceTree = "<group>"; };
@@ -219,7 +238,11 @@
 		90772909D3018D65094828AC /* OrbitBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitBriefingBuild.swift; sourceTree = "<group>"; };
 		5A1A0E0A5C0000000000A002 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		1A5E00010000000000000001 /* OrbitLiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitLiveController.swift; sourceTree = "<group>"; };
+		2DFFF311780371C0158AC45B /* OrbitWidgetLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitWidgetLink.swift; sourceTree = "<group>"; };
 		1A5E00020000000000000001 /* LiveKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCore.swift; path = ../../LiveActivityKit/Sources/LiveKitCore.swift; sourceTree = SOURCE_ROOT; };
+		217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlanceKitVault.swift; path = ../../GlanceKit/Sources/GlanceKitVault.swift; sourceTree = SOURCE_ROOT; };
+		5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlanceKitCore.swift; path = ../../GlanceKit/Sources/GlanceKitCore.swift; sourceTree = SOURCE_ROOT; };
+		94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GlanceKitClient.swift; path = ../../GlanceKit/Sources/GlanceKitClient.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00030000000000000001 /* LiveKitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCoordinator.swift; path = ../../LiveActivityKit/Sources/LiveKitCoordinator.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00040000000000000001 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitOutbox.swift; path = ../../LiveActivityKit/Sources/LiveKitOutbox.swift; sourceTree = SOURCE_ROOT; };
 		1A5E00050000000000000001 /* LiveKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitViews.swift; path = ../../LiveActivityKit/Sources/LiveKitViews.swift; sourceTree = SOURCE_ROOT; };
@@ -397,6 +420,7 @@
 				1E22AEDB55AB812C457E8E27 /* Logic */,
 				A716991783E66FA0D9665DA4 /* OrbitNative.swift */,
 				1A5E00010000000000000001 /* OrbitLiveController.swift */,
+				2DFFF311780371C0158AC45B /* OrbitWidgetLink.swift */,
 				40FAC60555A222A6BDB0163B /* OrbitUI.swift */,
 				D0E51C7A2F0A1B3C4D5E6F70 /* OrbitDesign.swift */,
 				F59C69F198CA4A81147BE4AD /* OrbitScreen.swift */,
@@ -426,10 +450,17 @@
 			isa = PBXGroup;
 			children = (
 				6D9079B369403EC17242CB10 /* OrbitShared.swift */,
+				2434F430870ED78703B8E333 /* OrbitGlanceFaces.swift */,
+				B2C654653FDCD5DF7D8D6E60 /* OrbitGlanceArt.swift */,
+				56E66669485D0548EEF6893D /* OrbitGlanceSource.swift */,
+				C8254485BE4A4F683B8E3D0E /* OrbitGlance.swift */,
 				1A5E00050000000000000001 /* LiveKitViews.swift */,
 				1A5E00040000000000000001 /* LiveKitOutbox.swift */,
 				1A5E00030000000000000001 /* LiveKitCoordinator.swift */,
 				1A5E00020000000000000001 /* LiveKitCore.swift */,
+				217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */,
+				5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */,
+				94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */,
 				1A5E00100000000000000001 /* OrbitIncidentViews.swift */,
 				1A5E00110000000000000001 /* OrbitLiveCalm.swift */,
 				1A5E00120000000000000001 /* LiveKitCalm.swift */,
@@ -711,6 +742,9 @@
 				64E245E7801187BE004EA8BF /* OrbitWidgets.swift in Sources */,
 				1A5E00050000000000000003 /* LiveKitViews.swift in Sources */,
 				1A5E00020000000000000003 /* LiveKitCore.swift in Sources */,
+				003057FD18A2F570348425FC /* GlanceKitVault.swift in Sources */,
+				FFFE932BCB4AC4B8E7DA354C /* GlanceKitCore.swift in Sources */,
+				0085E382C7ABE3EA707A041C /* GlanceKitClient.swift in Sources */,
 				1A5E00210000000000000003 /* LiveKitSeasons.swift in Sources */,
 				1A5E00220000000000000003 /* LiveKitCelebration.swift in Sources */,
 				1A5E00230000000000000003 /* LiveKitCelebrationViews.swift in Sources */,
@@ -720,6 +754,10 @@
 				1A5E00130000000000000003 /* LiveKitCalmState.swift in Sources */,
 				1A5E00260000000000000003 /* OrbitCelebration.swift in Sources */,
 				BC0F953C07D11F6C6AA0DC24 /* OrbitShared.swift in Sources */,
+				9352C107070AEF1B28258F48 /* OrbitGlanceFaces.swift in Sources */,
+				18FBA7252C910E7DFAFA8E96 /* OrbitGlanceArt.swift in Sources */,
+				4656891197B9D0DBB910B937 /* OrbitGlanceSource.swift in Sources */,
+				67E3BA378B4478FA383D78AE /* OrbitGlance.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -760,13 +798,21 @@
 				1A5E00040000000000000002 /* LiveKitOutbox.swift in Sources */,
 				1A5E00030000000000000002 /* LiveKitCoordinator.swift in Sources */,
 				1A5E00020000000000000002 /* LiveKitCore.swift in Sources */,
+				D8D4725A351F66CB6D4829D4 /* GlanceKitVault.swift in Sources */,
+				986A8ECBCC06578950D184BC /* GlanceKitCore.swift in Sources */,
+				934BBB7985EBD549F8791AFC /* GlanceKitClient.swift in Sources */,
 				1A5E00010000000000000002 /* OrbitLiveController.swift in Sources */,
+				25685DC449A8A19BF87C514F /* OrbitWidgetLink.swift in Sources */,
 				2541A1A23B9CBE83740F5E19 /* OrbitUI.swift in Sources */,
 				D0E51C7A2F0A1B3C4D5E6F71 /* OrbitDesign.swift in Sources */,
 				29C76F20176A9E4F40322F20 /* OrbitScreen.swift in Sources */,
 				A5D2F5698523F003D069E5D1 /* RosterScreen.swift in Sources */,
 				C797E0485603904B5ACDA06A /* AccountScreen.swift in Sources */,
 				152D69F6BA5AA7D403FE823B /* OrbitShared.swift in Sources */,
+				1004FBB7EF789AA3321E9FD6 /* OrbitGlanceFaces.swift in Sources */,
+				5EE74F048D869878A65C6681 /* OrbitGlanceArt.swift in Sources */,
+				A5198A13C9C225CD32F0D32D /* OrbitGlanceSource.swift in Sources */,
+				C645A9DF574AB24C83903FCA /* OrbitGlance.swift in Sources */,
 				EE092C4F745E82A717BD6EAF /* KitSystem.swift in Sources */,
 				E16E730A42D06CBBAB1FA8E7 /* OrbitBriefingBuild.swift in Sources */,
 				B7C0A8E1D20000000000003D /* WatchKitSnapshot.swift in Sources */,

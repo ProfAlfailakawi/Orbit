@@ -100,6 +100,8 @@ final class OrbitModelTests: XCTestCase {
         XCTAssertTrue(ORequest.isAllowed(method: "POST", path: "/api/explain"))
         XCTAssertTrue(ORequest.isAllowed(method: "POST", path: "/api/push/live-device"))
         XCTAssertFalse(ORequest.isAllowed(method: "POST", path: "/api/push/live-activity"), "card tokens go natively, with the device key")
+        XCTAssertTrue(ORequest.isAllowed(method: "POST", path: "/api/widget/enroll"))
+        XCTAssertFalse(ORequest.isAllowed(method: "POST", path: "/api/widget/snapshot"), "the widget reads with its own key")
         XCTAssertFalse(ORequest.isAllowed(method: "GET", path: "/api/push/live-device"))
         XCTAssertTrue(ORequest.isAllowed(method: "post", path: "/api/explain"))
         XCTAssertTrue(ORequest.isAllowed(method: "GET", path: "/api/logos?next=../../x"), "the query never changes the route")

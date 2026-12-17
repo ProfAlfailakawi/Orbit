@@ -10,6 +10,7 @@
  */
 import { sign as signBytes } from 'node:crypto';
 import http2 from 'node:http2';
+import { glanceApns } from './widgetGlance.ts';
 
 const b64url = (input: Buffer | string) => Buffer.from(input).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 let jwtCache: { jwt: string; issuedAt: number } | null = null;
@@ -107,6 +108,18 @@ export const sendApnsLiveActivity: LiveActivitySender = (activityToken, payload,
     'apns-expiration': /"event":"(start|end)"/.test(payload) ? String(Math.floor(Date.now() / 1000) + 3600) : '0',
   }, payload, env);
 };
+
+/** «Ask again» to a widget (iOS 26) or to the app (iOS 17 to 25). It carries no data. The token's environment is not known,
+ * so the other one is tried when the first does not own it. */
+export async function sendApnsGlance(kind: 'widgets' | 'background', token: string, post = postApns): Promise<ApnsResult> {
+  const { headers, body } = glanceApns(kind, process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.orbit');
+  const all = { ...headers, 'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600) };
+  const env = defaultApnsEnv();
+  const first = await post(token, all, body, env);
+  if (!first.wrongEnv) return first;
+  const second = await post(token, all, body, otherEnv(env));
+  return second.wrongEnv ? { ...second, dead: true } : second;
+}
 
 /** One HTTP/2 POST to APNs with the provider token; `headers` holds the push-type specific ones. */
 function postApns(deviceToken: string, headers: Record<string, string>, payload: string, env: ApnsEnv): Promise<ApnsResult> {
