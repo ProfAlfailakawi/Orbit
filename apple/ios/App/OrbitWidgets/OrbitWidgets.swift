@@ -10,6 +10,7 @@ struct OrbitWidgetsBundle: WidgetBundle {
     var body: some Widget {
         if #available(iOS 17.0, *) { OrbitQuickAccessWidget() }
         OrbitStatusWidget()
+        if #available(iOS 17.0, *) { OrbitProgramWidget(); OrbitCarWidget() }
         if #available(iOS 16.2, *) { OrbitIncidentLiveActivity(); OrbitRunLiveActivity() }
         if #available(iOS 18.0, *) { OrbitLiveControl() }
     }
@@ -32,253 +33,336 @@ struct OrbitLiveControl: ControlWidget {
 
 struct OrbitEntry: TimelineEntry {
     let date: Date
-    let briefing: OrbitBriefing?
-    /// A Focus asked for no program names: the reading is already masked; the widget shows a quiet mark.
+    /// Names already removed while a Focus asks for none.
+    let state: OrbitGlanceState
+    var chosen: String? = nil
     var quiet = false
-    /// Which problem the small widget spotlights («التالي» moves it).
-    var spot = 0
+    var relevance: TimelineEntryRelevance? {
+        guard case .reading(let g, let age, _) = state, age == .fresh, g.bad > 0 else { return nil }
+        return TimelineEntryRelevance(score: 80)
+    }
+    var link: URL { OrbitLink.url((state.shown.map { $0.bad + $0.warn } ?? 0) > 0 ? "roster" : "orbit") }
 }
 
-/// The widget's own memory (the extension's defaults: nothing the app reads, nothing shared).
-enum OrbitWidgetMemory {
-    static let spotKey = "orbit.widget.spot"
-    static var spot: Int {
-        get { UserDefaults.standard.integer(forKey: spotKey) }
-        set { UserDefaults.standard.set(newValue, forKey: spotKey) }
+/// One source for every widget: the server's reading (renewed here), or the app's own briefing until there is one.
+enum OrbitTimeline {
+    static func current() -> (reading: OrbitGlance, checkedAt: Date)? {
+        OrbitGlance.current(saved: GlanceSource<OrbitGlance>.orbit.saved, briefing: OrbitShared.readBriefing())
+    }
+
+    static func entry(now: Date = Date(), preview: Bool = false, chosen: String? = nil) -> OrbitEntry {
+        let hide = OrbitShared.readFocus().hideNames
+        var found = current()
+        if found == nil, preview { found = (sample, now) }
+        if let f = found { found = (f.reading.masked(hide), f.checkedAt) }
+        return OrbitEntry(date: now, state: .of(found, now: now), chosen: chosen, quiet: hide)
+    }
+
+    static func timeline(chosen: String? = nil) async -> Timeline<OrbitEntry> {
+        let answer = await GlanceSource<OrbitGlance>.orbit.renew()
+        let now = Date(), found = current(), first = entry(now: now, chosen: chosen)
+        let dates = GlanceSchedule.dates(now: now, updatedAt: found?.checkedAt, limits: OrbitGlance.limits, moments: OrbitGlance.hourTurns(after: now))
+        let entries = dates.map { date -> OrbitEntry in
+            var state = first.state
+            if case .reading(let g, _, let at) = state { state = .reading(g, age: OrbitGlance.limits.age(of: at, at: date), checkedAt: at) }
+            return OrbitEntry(date: date, state: state, chosen: chosen, quiet: first.quiet)
+        }
+        return Timeline(entries: entries, policy: .after(GlanceSchedule.reload(now: now, active: (found?.reading.bad ?? 0) > 0, failed: answer == .failed)))
+    }
+
+    static var sample: OrbitGlance {
+        let en = Locale.preferredLanguages.first?.hasPrefix("ar") != true
+        let now = Int(Date().timeIntervalSince1970)
+        return OrbitGlance(english: en, bad: 0, warn: 1, working: 6, total: 7, checked: now,
+                           programs: [.init(id: "a", name: en ? "Example" : "مثال", tone: "warn", checked: now)]
+                             + (1...6).map { .init(id: "p\($0)", name: (en ? "Program " : "برنامج ") + "\($0)", tone: "ok", checked: now) },
+                           hour: now / 3600, hours: "..o..o....o..oxo..o..o.o")
     }
 }
 
 struct OrbitProvider: TimelineProvider {
-    func placeholder(in context: Context) -> OrbitEntry { OrbitEntry(date: Date(), briefing: Self.sample) }
+    func placeholder(in context: Context) -> OrbitEntry {
+        OrbitEntry(date: Date(), state: .reading(OrbitTimeline.sample, age: .fresh, checkedAt: Date()))
+    }
     func getSnapshot(in context: Context, completion: @escaping (OrbitEntry) -> Void) {
-        completion(Self.entry(fallback: context.isPreview ? Self.sample : nil))
+        completion(OrbitTimeline.entry(preview: context.isPreview))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<OrbitEntry>) -> Void) {
-        let now = Date()
-        completion(Timeline(entries: [Self.entry(now: now)], policy: .after(now.addingTimeInterval(30 * 60))))
-    }
-    /// The shared reading as the current Focus lets it show.
-    static func entry(now: Date = Date(), fallback: OrbitBriefing? = nil) -> OrbitEntry {
-        let focus = OrbitShared.readFocus()
-        let b = OrbitShared.readBriefing().map { focus.apply(to: $0) } ?? fallback
-        return OrbitEntry(date: now, briefing: b, quiet: focus.hideNames,
-                          spot: OrbitShared.spot(OrbitWidgetMemory.spot, count: b?.problems.count ?? 0))
-    }
-    static let sample = OrbitBriefing(
-        account: "", updatedAt: Date(), tone: "warn", headline: "يوجد برنامج واحد فيه مشكلة", detail: "الموقع بطيء الظهور",
-        bad: 0, warn: 1, working: 4, total: 5, problems: [.init(name: "مثال", tone: "warn")], english: false, destination: "roster")
-}
-
-// MARK: - Interactive (iOS 17): buttons that act inside the widget, on the reading it already holds
-
-/// «التالي»: the small widget moves to the next program that needs a look. Runs in the widget; touches only its own memory.
-@available(iOS 17.0, *)
-struct OrbitNextProblemIntent: AppIntent {
-    static let title: LocalizedStringResource = "البرنامج التالي · Next program"
-    static let isDiscoverable = false
-
-    func perform() async throws -> some IntentResult {
-        let count = OrbitShared.readBriefing()?.problems.count ?? 0
-        OrbitWidgetMemory.spot = OrbitShared.nextSpot(OrbitWidgetMemory.spot, count: count)
-        return .result()
+        Task { completion(await OrbitTimeline.timeline()) }
     }
 }
 
-/// «حدّث»: reads the shared reading again (the app may have written a newer one since the last timeline).
-@available(iOS 17.0, *)
-struct OrbitReloadWidgetIntent: AppIntent {
-    static let title: LocalizedStringResource = "حدّث الودجت · Refresh widget"
-    static let isDiscoverable = false
-
-    func perform() async throws -> some IntentResult {
-        WidgetCenter.shared.reloadTimelines(ofKind: "OrbitStatus")
-        return .result()
+/// iOS 26 and later: the system hands the widgets their own push token; the next reading carries it to the server.
+@available(iOS 26.0, *)
+struct OrbitWidgetPush: WidgetPushHandler {
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        // Like GlancePush.changed, through `renew` so a refused key takes the old names with it.
+        let source = GlanceSource<OrbitGlance>.orbit
+        source.vault.set(.push, text: pushInfo.token.map { String(format: "%02x", $0) }.joined())
+        Task { _ = await source.renew() }
     }
 }
 
-struct OrbitStatusWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OrbitStatus", provider: OrbitProvider()) { entry in
-            OrbitStatusView(entry: entry).widgetURL(OrbitLink.url(entry.briefing?.destination ?? "orbit"))
-        }
-        .configurationDisplayName("أوربت · Orbit")
-        .description("هل برامجك تعمل؟ حالة واحدة بجملة قصيرة. · Is everything running? One line.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
-        .accountCarPlayPolicy()
+extension WidgetConfiguration {
+    func orbitPush() -> some WidgetConfiguration {
+        if #available(iOS 26.0, *) { return pushHandler(OrbitWidgetPush.self) }
+        return self
     }
 }
 
 private extension View {
     /// iOS 17+: containerBackground for every family (clear on the Lock Screen). iOS 16: a padded background for the Home Screen only.
-    @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
+    @ViewBuilder func fieldBackground(_ family: WidgetFamily, _ ink: OrbitInk) -> some View {
         let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
         if #available(iOS 17.0, *) {
             if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
-            else { self.containerBackground(for: .widget) { OrbitPalette.field } }
+            else { self.containerBackground(for: .widget) { OrbitSky(ink: ink) } }
         } else {
-            if isAccessory { self } else { self.padding(14).background(OrbitPalette.field) }
+            if isAccessory { self } else { self.padding(14).background(OrbitSky(ink: ink)) }
         }
+    }
+}
+
+/// «افحص» asks the page to check again (a read, never a write); «البرامج» opens the list.
+struct OrbitWidgetButtons: View {
+    let english: Bool
+    let ink: OrbitInk
+    var body: some View {
+        HStack(spacing: 8) {
+            Link(destination: OrbitLink.checkURL) { pill(english ? "Check now" : "افحص الآن", "arrow.clockwise", filled: true) }
+            Link(destination: OrbitLink.url("roster")) { pill(english ? "Programs" : "البرامج", "circle.grid.2x2", filled: false) }
+        }
+    }
+    private func pill(_ words: String, _ symbol: String, filled: Bool) -> some View {
+        Label(words, systemImage: symbol).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            .foregroundStyle(filled && !ink.plain ? (ink.light ? Color.white : OrbitPalette.ground) : ink.ink)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background { if filled && !ink.plain { Capsule().fill(ink.accent) } else { Capsule().strokeBorder(ink.ink.opacity(0.35), lineWidth: 1) } }
+    }
+}
+
+/// The Home Screen's light or dark, and whether the system has taken the colours away (tinted, clear, StandBy at night).
+private struct OrbitInked<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetFamily) private var family
+    let content: (OrbitInk, WidgetFamily) -> Content
+    var body: some View {
+        OrbitModeReader(light: scheme == .light) { ink in content(ink, family).fieldBackground(family, ink) }
+    }
+}
+
+private struct OrbitModeReader<Content: View>: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    let light: Bool
+    let content: (OrbitInk) -> Content
+    var body: some View { content(OrbitInk(light: light && mode == .fullColor, plain: mode != .fullColor)) }
+}
+
+private func orbitFaceSize(_ family: WidgetFamily) -> OrbitFaceSize {
+    switch family {
+    case .systemMedium: return .medium
+    case .systemLarge: return .large
+    case .systemExtraLarge: return .extraLarge
+    default: return .small
+    }
+}
+
+/// «هل كل شيء يعمل؟»
+struct OrbitStatusWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "OrbitStatus", provider: OrbitProvider()) { entry in
+            OrbitStatusView(entry: entry).widgetURL(entry.link)
+        }
+        .configurationDisplayName("المدار · Orbit")
+        .description("هل كل البرامج تعمل؟ ومنذ متى رُصد التوقف. · Is everything running, and since when not.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
+        .accountCarPlayPolicy()
+        .orbitPush()
     }
 }
 
 struct OrbitStatusView: View {
     let entry: OrbitEntry
-    @Environment(\.widgetFamily) private var family
-
-    private var en: Bool { entry.briefing?.english ?? false }
-    private func say(_ ar: String, _ e: String) -> String { en ? e : ar }
-    private var name: String { say("أوربت", "Orbit") }
-    private var symbol: String {
-        switch entry.briefing?.tone { case "bad": return "exclamationmark.octagon.fill"; case "warn": return "exclamationmark.triangle.fill"; case "ok": return "checkmark.circle.fill"; default: return "circle.circle" }
-    }
+    private var en: Bool { entry.state.english }
 
     var body: some View {
-        Group {
-            switch family {
-            case .accessoryInline: inline
-            case .accessoryCircular: circular
-            case .accessoryRectangular: rectangular
-            case .systemMedium: medium
-            default: small
+        OrbitInked { ink, family in
+            Group {
+                switch family {
+                case .accessoryInline: inline
+                case .accessoryCircular: circular
+                case .accessoryRectangular: rectangular
+                default:
+                    let size = orbitFaceSize(family)
+                    OrbitStatusFace(state: entry.state, now: entry.date, size: size, ink: ink,
+                                    actions: size == .small ? nil : AnyView(OrbitWidgetButtons(english: en, ink: ink)))
+                        .privacySensitive(entry.state != .signedOut)
+                }
             }
+            .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
         }
-        .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
-        .fieldBackground(family)
+    }
+
+    // The Lock Screen: counts and times only, never a name.
+    private var quietWords: String {
+        entry.state == .signedOut ? (en ? "Open Orbit" : "افتح أوربت") : (en ? "Reading too old" : "القراءة قديمة")
     }
 
     @ViewBuilder private var inline: some View {
-        if let b = entry.briefing { Text(b.headline).privacySensitive() } else { Text(name) }
+        if let g = entry.state.shown, !entry.state.old {
+            Label(g.headline, systemImage: OrbitGlanceWords.symbol(g.tone)).privacySensitive()
+        } else { Label(entry.state.old ? (en ? "Old reading" : "قراءة قديمة") : quietWords, systemImage: "circle.dashed") }
     }
 
     private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Text("\((entry.briefing?.bad ?? 0) + (entry.briefing?.warn ?? 0))").font(.title3.weight(.bold).monospacedDigit()).privacySensitive()
-                Image(systemName: symbol).font(.caption2)
+            if let g = entry.state.shown, !entry.state.old, g.total > 0 {
+                VStack(spacing: 0) {
+                    Image(systemName: OrbitGlanceWords.symbol(g.tone)).font(.caption)
+                    Text(verbatim: g.bad > 0 ? "\(g.bad)" : "\(g.working)/\(g.total)")
+                        .font(.headline.monospacedDigit()).minimumScaleFactor(0.6).lineLimit(1)
+                }
+                .widgetAccentable()
+                .privacySensitive()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: g.headline))
+            } else {
+                Image(systemName: "circle.dashed").font(.title3).accessibilityLabel(Text(verbatim: entry.state.old ? (en ? "Old reading" : "قراءة قديمة") : quietWords))
             }
         }
     }
 
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let b = entry.briefing {
-                Text(name).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(b.headline).font(.headline).lineLimit(2).privacySensitive()
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1).privacySensitive() }
-            } else { Text(say("افتح أوربت", "Open Orbit")).font(.headline) }
+            if let g = entry.state.shown {
+                Label(g.headline, systemImage: OrbitGlanceWords.symbol(g.tone)).font(.headline).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable().privacySensitive()
+                Text(entry.state.old ? (en ? "Old reading" : "قراءة قديمة") : OrbitGlanceWords.moment(g, now: entry.date)).font(.caption).lineLimit(1)
+                OrbitDayTrack(day: g.day(now: entry.date), ink: OrbitInk(light: false, plain: true), rightToLeft: !en)
+                    .frame(height: 16).privacySensitive()
+                    .accessibilityElement().accessibilityLabel(Text(verbatim: OrbitGlanceWords.day(g.day(now: entry.date), english: en)))
+            } else {
+                Text(quietWords).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    /// The header: the app's name in the reading's tone, and a moon while a Focus keeps names off the widget.
-    private var header: some View {
-        HStack(spacing: 4) {
-            Label(name, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(OrbitPalette.tone(entry.briefing?.tone ?? "none"))
-            Spacer(minLength: 0)
-            if entry.quiet {
-                Image(systemName: "moon.fill").font(.caption2).foregroundStyle(OrbitPalette.muted)
-                    .accessibilityLabel(say("وضع التركيز: بلا أسماء", "Focus: no names"))
-            }
+/// «ماذا حدث اليوم؟» (the kind stays, so a widget already on a Home Screen stays too).
+@available(iOS 17.0, *)
+struct OrbitQuickAccessWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "OrbitQuickAccess", provider: OrbitProvider()) { entry in
+            OrbitDayView(entry: entry).widgetURL(entry.link)
+        }
+        .configurationDisplayName("مسار اليوم · Today")
+        .description("آخر 24 ساعة: ما رُصد من توقف، والساعات بلا فحص تبقى فارغة. · The last 24 hours.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .accountCarPlayPolicy()
+        .orbitPush()
+    }
+}
+
+struct OrbitDayView: View {
+    let entry: OrbitEntry
+    var body: some View {
+        OrbitInked { ink, family in
+            OrbitDayFace(state: entry.state, now: entry.date, size: orbitFaceSize(family), ink: ink,
+                         actions: AnyView(OrbitWidgetButtons(english: entry.state.english, ink: ink)))
+                .privacySensitive(entry.state != .signedOut)
         }
     }
+}
 
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header
-            Spacer(minLength: 0)
-            if let b = entry.briefing {
-                Text(b.headline).font(.headline).foregroundStyle(OrbitPalette.ink).lineLimit(b.problems.isEmpty ? 3 : 2).privacySensitive()
-                if b.problems.isEmpty {
-                    if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
-                } else { spotlight(b) }
-            } else { Text(say("افتح أوربت", "Open Orbit")).font(.headline).foregroundStyle(OrbitPalette.ink) }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+// MARK: - «برنامج محدد»
+
+@available(iOS 17.0, *)
+struct OrbitProgramChoice: AppEntity {
+    var id: String
+    var name: String
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "برنامج · Program"
+    static let defaultQuery = OrbitProgramChoiceQuery()
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    static let automatic = OrbitProgramChoice(id: OrbitGlance.automatic, name: "تلقائي (الأحوج لنظرة) · Automatic")
+}
+
+@available(iOS 17.0, *)
+struct OrbitProgramChoiceQuery: EntityQuery {
+    private func all() -> [OrbitProgramChoice] {
+        [.automatic] + (OrbitTimeline.current()?.reading.programs ?? []).map { OrbitProgramChoice(id: $0.id, name: $0.name) }
     }
-
-    /// One program that needs a look; with two or more, «التالي» steps through them in place (iOS 17).
-    @ViewBuilder private func spotlight(_ b: OrbitBriefing) -> some View {
-        let i = min(entry.spot, b.problems.count - 1)
-        let p = b.problems[i]
-        HStack(spacing: 6) {
-            Label(p.name, systemImage: "circle.fill").font(.caption.weight(.medium)).foregroundStyle(OrbitPalette.tone(p.tone))
-                .lineLimit(1).privacySensitive()
-                .environment(\.layoutDirection, .leftToRight)
-                .frame(maxWidth: .infinity, alignment: en ? .leading : .trailing)
-            if b.problems.count > 1, #available(iOS 17.0, *) {
-                Button(intent: OrbitNextProblemIntent()) {
-                    HStack(spacing: 2) {
-                        Text(verbatim: "\(i + 1)/\(b.problems.count)").font(.caption2.weight(.semibold).monospacedDigit())
-                        Image(systemName: en ? "chevron.right" : "chevron.left").font(.caption2.weight(.bold))
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                    .padding(.horizontal, 6).padding(.vertical, 3)
-                    .background(Capsule().fill(OrbitPalette.ink.opacity(0.12)))
-                    .foregroundStyle(OrbitPalette.ink)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(say("البرنامج التالي", "Next program"))
-            }
-        }
+    /// A saved choice stays chosen even when its program is gone: the widget then says so and shows the automatic one.
+    func entities(for identifiers: [String]) async throws -> [OrbitProgramChoice] {
+        let known = all()
+        return identifiers.map { id in known.first { $0.id == id } ?? OrbitProgramChoice(id: id, name: id) }
     }
+    func suggestedEntities() async throws -> [OrbitProgramChoice] { all() }
+    func defaultResult() async -> OrbitProgramChoice? { .automatic }
+}
 
-    /// Medium: «افحص الآن» opens Orbit and checks again; «حدّث» re-reads in place (iOS 17).
-    private var actions: some View {
-        HStack(spacing: 6) {
-            Link(destination: OrbitLink.checkURL) {
-                Label(say("افحص", "Check"), systemImage: "arrow.clockwise")
-                    .font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    .padding(.horizontal, 8).padding(.vertical, 5)
-                    .background(Capsule().fill(OrbitPalette.indigo))
-                    .foregroundStyle(Color.white)
-            }
-            .accessibilityLabel(say("افحص الآن", "Check now"))
-            if #available(iOS 17.0, *) {
-                Button(intent: OrbitReloadWidgetIntent()) {
-                    Image(systemName: "arrow.triangle.2.circlepath").font(.caption.weight(.semibold))
-                        .padding(5).background(Circle().fill(OrbitPalette.ink.opacity(0.12)))
-                        .foregroundStyle(OrbitPalette.ink)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(say("حدّث الودجت", "Refresh widget"))
-            }
-        }
+@available(iOS 17.0, *)
+struct OrbitProgramIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "اختر البرنامج · Choose a program"
+    @Parameter(title: "البرنامج · Program") var program: OrbitProgramChoice?
+}
+
+@available(iOS 17.0, *)
+struct OrbitProgramProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> OrbitEntry {
+        OrbitEntry(date: Date(), state: .reading(OrbitTimeline.sample, age: .fresh, checkedAt: Date()))
     }
+    func snapshot(for configuration: OrbitProgramIntent, in context: Context) async -> OrbitEntry {
+        OrbitTimeline.entry(preview: context.isPreview, chosen: configuration.program?.id)
+    }
+    func timeline(for configuration: OrbitProgramIntent, in context: Context) async -> Timeline<OrbitEntry> {
+        await OrbitTimeline.timeline(chosen: configuration.program?.id)
+    }
+}
 
-    private var medium: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                header
-                Spacer(minLength: 0)
-                if let b = entry.briefing {
-                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink).lineLimit(2).privacySensitive()
-                    ForEach(Array(b.problems.prefix(3).enumerated()), id: \.offset) { _, p in
-                        Label(p.name, systemImage: "circle.fill").font(.caption).foregroundStyle(OrbitPalette.tone(p.tone)).lineLimit(1).privacySensitive()
-                            .environment(\.layoutDirection, .leftToRight)
-                    }
-                    if b.problems.isEmpty, !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(OrbitPalette.muted).lineLimit(2).privacySensitive() }
-                } else { Text(say("افتح أوربت", "Open Orbit")).font(.title3.weight(.bold)).foregroundStyle(OrbitPalette.ink) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = entry.briefing {
-                VStack(alignment: .leading, spacing: 10) {
-                    stat(b.working, say("تعمل", "Working"), OrbitPalette.ok)
-                    stat(b.bad + b.warn, say("تحتاج نظرة", "Need a look"), (b.bad + b.warn) > 0 ? OrbitPalette.warn : OrbitPalette.muted)
-                    Spacer(minLength: 0)
-                    actions
-                }
-                .frame(width: 104, alignment: .leading)
-                .frame(maxHeight: .infinity, alignment: .top)
-            }
+@available(iOS 17.0, *)
+struct OrbitProgramWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "OrbitProgram", intent: OrbitProgramIntent.self, provider: OrbitProgramProvider()) { entry in
+            OrbitProgramView(entry: entry).widgetURL(OrbitLink.url("roster"))
+        }
+        .configurationDisplayName("برنامج محدد · One program")
+        .description("حالة برنامج تختاره وآخر فحص له. · One program and its last check.")
+        // Medium only: a small widget also goes to CarPlay and StandBy, and this one carries a name.
+        .supportedFamilies([.systemMedium])
+        .accountCarPlayPolicy()
+        .orbitPush()
+    }
+}
+
+struct OrbitProgramView: View {
+    let entry: OrbitEntry
+    var body: some View {
+        OrbitInked { ink, _ in
+            OrbitProgramFace(state: entry.state, now: entry.date, chosen: entry.chosen, ink: ink)
+                .privacySensitive(entry.state != .signedOut)
         }
     }
+}
 
-    private func stat(_ n: Int, _ label: String, _ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("\(n)").font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(tint)
-            Text(label).font(.caption2).foregroundStyle(OrbitPalette.muted).lineLimit(2)
+/// For CarPlay's widget screen: one mark and one line, no names, no buttons.
+@available(iOS 17.0, *)
+struct OrbitCarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "OrbitCar", provider: OrbitProvider()) { entry in
+            OrbitCarView(entry: entry).widgetURL(entry.link)
         }
+        .configurationDisplayName("أوربت في السيارة · Orbit for the car")
+        .description("الكل يعمل، أو كم متوقف. · All working, or how many are down.")
+        .supportedFamilies([.systemSmall])
+        .orbitPush()
+    }
+}
+
+struct OrbitCarView: View {
+    let entry: OrbitEntry
+    var body: some View {
+        OrbitInked { ink, _ in OrbitCarFace(state: entry.state, ink: ink).privacySensitive(entry.state != .signedOut) }
     }
 }
 
@@ -415,117 +499,6 @@ struct OrbitRunLiveActivity: Widget {
 }
 #endif
 
-
-// Home Screen reading of the app's existing, role-scoped briefing.
-@available(iOS 17.0, *)
-struct OrbitQuickAccessWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OrbitQuickAccess", provider: OrbitProvider()) { entry in
-            QuickPanel(title: "أوربت", tint: Color(red: 0.1490, green: 0.2118, blue: 0.3137),
-                first: ("المدار", "circle.hexagongrid", OrbitLink.url("orbit")),
-                second: ("الخدمات", "server.rack", OrbitLink.url("roster")), reading: reading(entry), symbol: "circle.hexagongrid")
-        }
-        .configurationDisplayName("أوربت · نظرة موجزة")
-        .description("نظرة على المعلومات المتاحة في التطبيق.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-        .accountCarPlayPolicy()
-    }
-
-    private func reading(_ entry: OrbitEntry) -> QuickReading? {
-        guard let b = entry.briefing, !b.account.isEmpty else { return nil }
-        return QuickReading(headline: b.headline, detail: entry.quiet ? "" : b.detail,
-            metrics: [(b.english ? "Critical" : "حرجة", b.bad), (b.english ? "Warning" : "تحذير", b.warn)],
-            url: OrbitLink.url(b.destination), date: b.updatedAt, english: b.english)
-    }
-}
-
-@available(iOS 17.0, *)
-private struct QuickReading {
-    var headline: String
-    var detail: String
-    var metrics: [(String, Int)]
-    var url: URL
-    var date: Date?
-    var english = false
-    var progress: Double? = nil
-}
-
-@available(iOS 17.0, *)
-private struct QuickPanel: View {
-    let title: String
-    let tint: Color
-    let first: (String, String, URL)
-    let second: (String, String, URL)
-    let reading: QuickReading?
-    let symbol: String
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Image(systemName: symbol).font(.caption.weight(.semibold))
-                    .padding(6).background(.white.opacity(0.17), in: Circle())
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                if let date = reading?.date {
-                    Text(date, style: .relative).font(.caption2).foregroundStyle(.white.opacity(0.8))
-                }
-            }
-            if let reading {
-                Link(destination: reading.url) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(reading.headline).font(.headline.weight(.semibold)).lineLimit(family == .systemLarge ? 4 : 2)
-                        if !reading.detail.isEmpty {
-                            Text(reading.detail).font(.caption).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
-                        }
-                        if let progress = reading.progress {
-                            ProgressView(value: progress).tint(.white)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.privacySensitive()
-                if !reading.metrics.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(Array(reading.metrics.prefix(2).enumerated()), id: \.offset) { _, metric in
-                            HStack(spacing: 5) {
-                                Text("\(metric.1)").font(.subheadline.monospacedDigit().weight(.bold))
-                                Text(metric.0).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
-                        }
-                    }.privacySensitive()
-                }
-            }
-            if family == .systemLarge || reading == nil {
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    shortcut(first)
-                    shortcut(second)
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .environment(\.layoutDirection, reading?.english == true ? .leftToRight : .rightToLeft)
-        .containerBackground(for: .widget) {
-            ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [tint, tint.opacity(0.85), Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().stroke(.white.opacity(0.08), lineWidth: 20).frame(width: 120, height: 120).offset(x: 35, y: -65)
-            }.clipped()
-        }
-    }
-
-    private func shortcut(_ item: (String, String, URL)) -> some View {
-        Link(destination: item.2) {
-            HStack(spacing: 6) {
-                Image(systemName: item.1).font(.caption.weight(.semibold))
-                Text(item.0).font(.caption.weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 0)
-            }.padding(9).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 11))
-        }
-    }
-}
 
 /// CarPlay displays small widgets in a shared vehicle. Keep account-specific screens disfavored there.
 extension WidgetConfiguration {

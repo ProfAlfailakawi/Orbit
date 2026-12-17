@@ -18,6 +18,10 @@ import { createPasskeyService, firestorePasskeyStore, memoryPasskeyStore, regist
 import { validApnsToken } from './src/core/apns.ts';
 import { computeAlertChanges, type PushMessage } from './src/core/alerts.ts';
 import { validLiveActivityToken } from './src/core/liveActivity.ts';
+import { createOrbitWidget, type OrbitWidgetMemory } from './src/core/orbitWidget.ts';
+import { firestoreGlanceStore, type GlanceRecord, type GlanceStore } from './src/core/widgetGlance.ts';
+import { sendApnsGlance } from './src/core/apns.ts';
+import { registerWidgetEnrollRoute, registerWidgetKeyRoutes } from './src/server/widgetRoutes.ts';
 import { registerLiveRoutes } from './src/server/liveRoutes.ts';
 import { createHeartbeatBooker, createHeartbeatRun, heartbeatConfig, releaseThenNotify, triggerClaimsAllowed, withinMs } from './src/server/liveTrigger.ts';
 import { createRateGate } from './src/core/rateGate.ts';
@@ -345,6 +349,36 @@ async function startServer() {
     } : undefined,
   });
   await pushService.load();
+  // Home Screen widgets (apple/GlanceKit). WIDGET_GLANCE=off stops the reading, WIDGET_PUSH=off stops the pushes.
+  const widgetDoc = firestore?.collection('orbit').doc('widget');
+  const widgetMemoryOnly = new Map<string, GlanceRecord>();
+  const widgetStore: GlanceStore = firestore ? firestoreGlanceStore(() => firestore, 'orbitWidgetKeys') : {
+    get: async id => widgetMemoryOnly.get(id) ?? null,
+    set: async (id, value) => { widgetMemoryOnly.set(id, value); },
+    patch: async (id, value) => { const known = widgetMemoryOnly.get(id); if (known) widgetMemoryOnly.set(id, { ...known, ...value }); },
+    remove: async id => { widgetMemoryOnly.delete(id); },
+    byOwner: async owner => [...widgetMemoryOnly].filter(([, r]) => r.owner === owner).map(([id, record]) => ({ id, record })),
+  };
+  const widget = createOrbitWidget({
+    store: widgetStore,
+    rows: () => buildRows(platforms, incidents, events),
+    since: () => pushService.liveStatus(buildRows(platforms, incidents, events)).since,
+    send: sendApnsGlance,
+    memory: {
+      // One string: Firestore keeps no list inside a list.
+      load: async () => {
+        const json = (await widgetDoc?.get())?.data()?.json;
+        return typeof json === 'string' ? JSON.parse(json) as OrbitWidgetMemory : undefined;
+      },
+      save: async value => {
+        try { await widgetDoc?.set({ json: JSON.stringify(value) }); }
+        catch (error) { console.warn('ORBIT widget history not saved:', error instanceof Error ? error.message : 'unknown'); }
+      },
+    },
+    scope: () => crypto.createHash('sha256').update(`widget:${resolveOperatorPasskey()}`).digest('hex').slice(0, 16),
+    readingOn: () => process.env.WIDGET_GLANCE !== 'off',
+    pushOn: () => process.env.WIDGET_PUSH !== 'off',
+  });
   const tokenWatch = createTokenWatch({ firestore });
   await tokenWatch.load();
   for (const id of movedProgramIds) { void siteService.refresh({ id, force: true }).catch(() => undefined); void logoService.refresh({ id, force: true }).catch(() => undefined); }
@@ -400,6 +434,8 @@ async function startServer() {
       // The iPhone's «برنامج متوقف» card follows the same reading (started, updated, or ended once nothing is down).
       await pushService.pushLiveActivities(buildRows(platforms, incidents, events), { ...live, sounded: messages.length > 0 });
       if (pushService.needsHeartbeat()) await bookHeartbeat();
+      // The Home Screen widgets follow the same reading (a push only when what is down or slow changed).
+      await widget.observe();
     } catch (error) {
       console.warn('ORBIT alert check failed:', error instanceof Error ? error.message : 'unknown');
     }
@@ -437,6 +473,9 @@ async function startServer() {
 
   // The native apps' own Live Activity calls (device key, no page session): see src/server/liveRoutes.ts.
   registerLiveRoutes(app, { push: pushService, check: () => recheckSites(), rows: () => buildRows(platforms, incidents, events) });
+
+  // The Home Screen widgets' own key: the words-only reading and its withdrawal, without a page session.
+  registerWidgetKeyRoutes(app, widget);
 
   // Independent liveness only: no app health information, secrets or authenticated data.
   // /api/healthz is the documented public URL: Cloud Run's front end reserves the exact path /healthz and answers it
@@ -824,6 +863,8 @@ async function startServer() {
   }));
 
   registerPasskeyAccountRoutes(app, passkeyDeps);
+  // A widget key is given only to the signed-in operator.
+  registerWidgetEnrollRoute(app, widget);
 
   // 2. Full Mission Control State Endpoint
   app.get('/api/state', (_req, res) => {

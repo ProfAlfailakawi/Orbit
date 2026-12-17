@@ -84,6 +84,53 @@ jobs:
               print("✓ Documented ActivityKit-only exception for Orbit incident presentation.")
               sys.exit(0)
 
+          # WidgetKit has no Windows equivalent either: a written exception, limited to exactly the files of the widget change.
+          widget_files = {
+              ".github/workflows/windows-parity.yml",
+              "apple/GlanceKit/.gitignore",
+              "apple/GlanceKit/MANIFEST.sha256",
+              "apple/GlanceKit/Package.swift",
+              "apple/GlanceKit/Sources/GlanceKitClient.swift",
+              "apple/GlanceKit/Sources/GlanceKitCore.swift",
+              "apple/GlanceKit/Sources/GlanceKitVault.swift",
+              "apple/GlanceKit/Tests/GlanceKitTests/GlanceKitTests.swift",
+              "apple/GlanceKit/verify.mjs",
+              "apple/NativeTests/Sources/OrbitLogic/GlanceKitClient.swift",
+              "apple/NativeTests/Sources/OrbitLogic/GlanceKitCore.swift",
+              "apple/NativeTests/Sources/OrbitLogic/GlanceKitVault.swift",
+              "apple/NativeTests/Sources/OrbitLogic/OrbitGlance.swift",
+              "apple/NativeTests/Sources/OrbitLogic/OrbitGlanceArt.swift",
+              "apple/NativeTests/Sources/OrbitLogic/OrbitGlanceFaces.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/OrbitGlanceTests.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/OrbitModelTests.swift",
+              "apple/ios/App/App.xcodeproj/project.pbxproj",
+              "apple/ios/App/App/AppDelegate.swift",
+              "apple/ios/App/App/Screens/Logic/OrbitModels.swift",
+              "apple/ios/App/App/Screens/OrbitNative.swift",
+              "apple/ios/App/App/Screens/OrbitWidgetLink.swift",
+              "apple/ios/App/OrbitWidgets/OrbitWidgets.entitlements",
+              "apple/ios/App/OrbitWidgets/OrbitWidgets.swift",
+              "apple/ios/App/Shared/OrbitGlance.swift",
+              "apple/ios/App/Shared/OrbitGlanceArt.swift",
+              "apple/ios/App/Shared/OrbitGlanceFaces.swift",
+              "apple/ios/App/Shared/OrbitGlanceSource.swift",
+              "package.json",
+              "server.ts",
+              "src/App.tsx",
+              "src/core/apns.ts",
+              "src/core/orbitWidget.test.ts",
+              "src/core/orbitWidget.ts",
+              "src/core/widgetGlance.ts",
+              "src/native/nativeData.ts",
+              "src/server/widgetRoutes.ts",
+          }
+          import re
+          section = re.search(r"(?im)^## Windows exception\s*\n([^#]+)", os.environ.get("PR_BODY", ""))
+          reason = section.group(1).strip() if section else ""
+          widget_only = all(p in widget_files for p in changed if PurePosixPath(p).suffix.lower() not in docs)
+          if native and not windows and widget_only and "WidgetKit-only" in reason and len(reason) >= 60:
+              print("Documented WidgetKit-only product exception.")
+              sys.exit(0)
           if native and not windows:
               print("::error::تغيّر كود Apple/Google بلا تغيير مقابل في windows/. أضف تنفيذ Windows أو اشرح استثناء المنتج في وصف PR.")
               print("Native files changed:")
