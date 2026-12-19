@@ -35,6 +35,16 @@ test('content state is the app OrbitIncidentState: since in seconds since 2001, 
   assert.equal('recoveredAt' in incidentContentState({ counts: { bad: 1, warn: 0, working: 7, total: 8 }, since, english: false, recovered: false, now }), false);
 });
 
+test('a stop alert names the program; names off or missing keeps the count-only text', () => {
+  assert.equal(liveAlert('down', 1, false, false, 0, ['NAHJ']).body, 'NAHJ متوقف');
+  assert.equal(liveAlert('down', 1, true, false, 0, ['NAHJ']).body, 'NAHJ is down');
+  assert.equal(liveAlert('down', 5, false, false, 0, ['NAHJ', 'MIRAS', 'ORDER']).body, '5 برامج متوقفة: NAHJ، MIRAS، ORDER +2');
+  assert.equal(liveAlert('down', 3, false, false, 0, ['NAHJ', 'MIRAS', 'ORDER']).body, '3 برامج متوقفة: NAHJ، MIRAS، ORDER');
+  assert.equal(liveAlert('down', 1, false, false).body, 'برنامج واحد متوقف');
+  assert.equal(liveAlert('down', 2, false, false, 0, []).body, 'برنامجان متوقفان');
+  assert.equal(liveAlert('recovered', 0, false, false, 0, ['NAHJ']).body, 'عادت كل البرامج للعمل');
+});
+
 test('a payload without an alert is silent and carries the event', () => {
   const update = JSON.parse(liveActivityPayload('update', { bad: 1 }, 1000));
   assert.equal(update.aps.event, 'update');

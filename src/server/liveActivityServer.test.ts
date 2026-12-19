@@ -81,6 +81,7 @@ test('a device with a start token gets one card per incident, with an alert, and
   assert.deepEqual(start.aps.attributes, { kind: 'incident' });
   assert.equal(start.aps['input-push-token'], 1);
   assert.equal(start.aps.alert.sound, 'default');
+  assert.equal(start.aps.alert.body, 'A متوقف', 'the start alert names the stopped program');
   assert.equal(start.aps['content-state'].name, 'A');
   assert.equal(start.aps['content-state'].today, 1);
   assert.equal((await push.pushLiveActivities([row('a', 'bad')])).started, 0, 'the same incident starts once');
@@ -91,7 +92,7 @@ test('a device with a start token gets one card per incident, with an alert, and
   sent.length = 0;
   await push.pushLiveActivities([row('a', 'bad'), row('b', 'bad')], { sounded: false });
   assert.equal(sent[0].priority, 10);
-  assert.equal(sent[0].aps.alert.body, 'برنامجان متوقفان');
+  assert.equal(sent[0].aps.alert.body, 'برنامجان متوقفان', 'a Focus without names: count only');
   assert.equal(sent[0].aps['content-state'].name, undefined, 'a Focus without names, and two down');
 
   // Recovery: the card ends, says how long, and alerts once.

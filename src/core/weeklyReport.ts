@@ -2,7 +2,7 @@
 import type { PlatformRecord } from './types.ts';
 import { displayName } from './displayName.ts';
 import { isInFleet } from './fleetStatus.ts';
-import type { PushMessage } from './alerts.ts';
+import { pushLine, type PushMessage } from './alerts.ts';
 
 const DAY = 86_400_000;
 const KEEP_MS = 14 * DAY;
@@ -73,5 +73,9 @@ export function buildWeeklyDigest(platforms: PlatformRecord[], tokenExpiresAt: s
   if (expiries.length) { lines.push('', '## يقترب موعده'); for (const e of expiries) lines.push(`- ${e.what}: ${when(e.days)}`); }
   if (!noisy.length && !expiries.length) lines.push('', 'أسبوع هادئ: لا مشاكل ولا مواعيد قريبة.');
 
-  return { text: lines.join('\n'), push: { kind: 'summary', title: 'تقرير أوربت الأسبوعي', body: 'تقريرك الأسبوعي جاهز. افتح أوربت.', tag: 'orbit-weekly', url: '/' } };
+  const top = recurring[0];
+  const push: PushMessage = fleet.length
+    ? { kind: 'summary', title: '📊 أسبوعك', body: pushLine(`${latin(quiet.length)} من ${latin(fleet.length)} بلا مشاكل${top ? ` · الأكثر: ${top.name} ×${latin(top.count)}` : ''}`), tag: 'orbit-weekly', url: '/' }
+    : { kind: 'summary', title: 'تقرير أوربت الأسبوعي', body: 'تقريرك الأسبوعي جاهز. افتح أوربت.', tag: 'orbit-weekly', url: '/' };
+  return { text: lines.join('\n'), push };
 }

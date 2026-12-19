@@ -38,13 +38,17 @@ test('the digest names quiet programs, recurring problems and what expires soon'
   assert.match(d.text, /رمز GitHub لأوربت.*ينتهي بعد 10 يومًا/);
   assert.ok(!/قديم جدًا/.test(d.text));
   assert.equal(d.push.kind, 'summary');
-  assert.ok(d.push.body.length <= 180);
-  for (const bad of ['خطأ في الدفع', 'شهادة', 'GitHub', '2 من 3', 'prog']) assert.ok(!(d.push.title + d.push.body).includes(bad), bad + ' leaked into the weekly push');
+  assert.equal(d.push.title, '📊 أسبوعك');
+  assert.match(d.push.body, /^\d+ من \d+ بلا مشاكل · الأكثر: .+ ×2$/);
+  assert.ok(d.push.body.length <= 140);
+  for (const bad of ['شهادة', 'GitHub']) assert.ok(!(d.push.title + d.push.body).includes(bad), bad + ' leaked into the weekly push');
   assert.deepEqual([d.push.tag, d.push.url], ['orbit-weekly', '/']);
 });
 
 test('a quiet week says so', () => {
   const d = buildWeeklyDigest([prog('a'), prog('b')], null, NOW);
   assert.match(d.text, /أسبوع هادئ/);
-  assert.equal(d.push.body, 'تقريرك الأسبوعي جاهز. افتح أوربت.');
+  assert.equal(d.push.title, '📊 أسبوعك');
+  assert.equal(d.push.body, '2 من 2 بلا مشاكل');
+  assert.equal(buildWeeklyDigest([], null, NOW).push.body, 'تقريرك الأسبوعي جاهز. افتح أوربت.', 'old text when there is no fleet');
 });
