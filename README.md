@@ -164,14 +164,16 @@ node scripts/verify-demo-entry.mjs http://127.0.0.1:3100
 
 آخر تحديث للتوثيق: 2026-11-12
 
-## Notification privacy
+## Notification text
 
-Regular pushes (iPhone APNs and Web Push) carry only the kind of event and a count, never a program name, error text, path or visitor count; details are read in the app after opening. The `tag` (replaces the previous alert), `url`, `kind` and APNs `thread-id`/`category` are unchanged. The sources are `src/core/alerts.ts` and `src/core/weeklyReport.ts`; the Live Activity is separate.
+Regular pushes (iPhone APNs and Web Push) go to the owner only and say what happened in one short line: an icon and the program name as the title, the problem as the body. Free text is scrubbed of links, ids and emails (`scrubText`, `redactPathIds`), the title is at most 60 characters and the body at most 140; when the program name is missing the old generic text is used. The `tag` (replaces the previous alert), `url` and APNs `category` are unchanged; an early warning now has its own `kind` (`early`, so its `thread-id` is `early`). The sources are `src/core/alerts.ts` and `src/core/weeklyReport.ts`. The Live Activity stop alert names the program (up to three names) unless the device's Focus switch «names» is off; the names are in the alert text only, never in the card's content-state.
 
 | Push | Title | Body |
 |---|---|---|
-| New problem in a program | مشكلة جديدة في أحد برامجك | افتح أوربت للتفاصيل. |
-| Program recovered | عاد أحد برامجك للعمل | افتح أوربت للتفاصيل. |
-| More than 3 new problems | أوربت | N برامج فيها مشاكل جديدة. افتح أوربت للتفاصيل. |
-| Weekly report | تقرير أوربت الأسبوعي | تقريرك الأسبوعي جاهز. افتح أوربت. |
+| New problem in a program | 🔴 {program} | {problem} |
+| Early warning | 🟡 {program} | {warning} |
+| Program recovered | 🟢 عاد {program} | كانت: {problem} |
+| More than 3 new problems | 🔴 N برامج فيها مشاكل | {three names} +k |
+| Weekly report | 📊 أسبوعك | X من Y بلا مشاكل · الأكثر: {program} ×N |
+| Live Activity stop | أوربت | {program} متوقف (or: N برامج متوقفة: names) |
 | Welcome / test | أوربت | fixed text, no data |

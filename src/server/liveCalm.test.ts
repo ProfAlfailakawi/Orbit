@@ -72,7 +72,7 @@ test('a card update or recovery in quiet hours is silent; a switched-off alert s
   await push.pushLiveActivities([row('a', 'bad'), row('b', 'ok')]);
   sent.length = 0;
   await push.pushLiveActivities([row('a', 'bad'), row('b', 'bad')]);
-  assert.equal(sent[0].aps.alert.body, 'برنامجان متوقفان');
+  assert.equal(sent[0].aps.alert.body, 'برنامجان متوقفان: A، B', 'names are allowed here (no Focus switch)');
   assert.equal(sent[0].aps.alert.sound, undefined, 'quiet hours: words, no sound');
   assert.equal(sent[0].priority, 10, 'the count changed: still a decisive update');
 

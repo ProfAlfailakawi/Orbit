@@ -334,7 +334,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
       const cardSound = sound && soundAllowed(calm, now);
       const alert = calm?.alerts === false ? undefined
         : event === 'end' ? liveAlert('recovered', 0, card.english, cardSound, reading.warn)
-          : newlyDown ? liveAlert('down', reading.bad, card.english, cardSound) : undefined;
+          : newlyDown ? liveAlert('down', reading.bad, card.english, cardSound, 0, card.names === false ? undefined : reading.names) : undefined;
       const contentState = incidentContentState({ counts: reading, since: card.since, english: card.english, recovered: event === 'end', today, name, checked, now });
       const result = await liveSend(card.token, card.env || defaultApnsEnv(), liveActivityPayload(event, contentState, seconds, alert), important ? 10 : 5);
       if (result.sent) {
@@ -362,7 +362,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
         const english = device.english === true;
         const name = device.names === false ? undefined : reading.name;
         const contentState = incidentContentState({ counts: reading, since: incident.since, english, recovered: false, today, name, checked, now });
-        const result = await liveSend(token, device.env || defaultApnsEnv(), liveActivityPayload('start', contentState, seconds, liveAlert('down', reading.bad, english, sound && soundAllowed(device.calm, now))), 10);
+        const result = await liveSend(token, device.env || defaultApnsEnv(), liveActivityPayload('start', contentState, seconds, liveAlert('down', reading.bad, english, sound && soundAllowed(device.calm, now), 0, device.names === false ? undefined : reading.names)), 10);
         if (result.sent) { started += 1; device.env = result.env; }
         else {
           device.startedFor = before;
@@ -414,7 +414,7 @@ export function createPushService(options: { firestore: Firestore | null; snapsh
   /** The counts as of the last run, for Android's ongoing notification. */
   function liveStatus(rows: LiveRow[]) {
     const now = clock();
-    const { down: _down, name: _name, ...counts } = liveReading(rows);
+    const { down: _down, name: _name, names: _names, ...counts } = liveReading(rows);
     return { ...counts, since: state.liveMemory?.incident?.since ?? null, today: outagesToday(state.liveMemory?.outages || [], now) };
   }
 

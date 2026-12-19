@@ -49,7 +49,8 @@ export interface LiveDevice {
 /** What the server remembers between runs: the open incident, and when programs went down (for «أعطال اليوم»). */
 export interface LiveMemory { incident: { since: number; down: string[] } | null; outages: number[] }
 export interface IncidentCounts { bad: number; warn: number; working: number; total: number }
-export interface LiveReading extends IncidentCounts { down: string[]; name?: string }
+/** names: up to three stopped programs' names for the card's alert text only (never part of the content-state). */
+export interface LiveReading extends IncidentCounts { down: string[]; name?: string; names?: string[] }
 
 /** Seconds between 1970 and 2001 (Swift's default `Date` encoding is seconds since 2001). */
 export const APPLE_EPOCH = 978_307_200;
@@ -107,7 +108,8 @@ export function incidentCounts(rows: Pick<ProgramRow, 'tone'>[]): IncidentCounts
 export function liveReading(rows: LiveRow[]): LiveReading {
   const down = rows.map((r, i) => ({ r, id: r.platform?.id ?? String(i) })).filter(x => x.r.tone === 'bad');
   const only = down.length === 1 ? down[0].r.platform : undefined;
-  return { ...incidentCounts(rows), down: down.map(x => x.id), ...(only ? { name: displayName(only).slice(0, 60) } : {}) };
+  const names = down.map(x => x.r.platform ? displayName(x.r.platform).slice(0, 60) : '').filter(Boolean).slice(0, 3);
+  return { ...incidentCounts(rows), down: down.map(x => x.id), ...(only ? { name: displayName(only).slice(0, 60) } : {}), ...(names.length ? { names } : {}) };
 }
 
 /**
@@ -156,15 +158,22 @@ export const liveActivityEvent = (counts: IncidentCounts): 'update' | 'end' => (
 
 export interface LiveAlert { title: string; body: string; sound?: 'default' }
 
-/** The two moments that may light the screen: programs going down, and everything coming back. No names. */
-export function liveAlert(kind: 'down' | 'recovered', bad: number, english: boolean, sound: boolean, warn = 0): LiveAlert {
+/**
+ * The two moments that may light the screen: programs going down, and everything coming back.
+ * When names are allowed (the Focus switch «names» is on) a stop names the program: «NAHJ متوقف». Otherwise only the count.
+ */
+export function liveAlert(kind: 'down' | 'recovered', bad: number, english: boolean, sound: boolean, warn = 0, names?: string[]): LiveAlert {
+  const named = kind === 'down' && names && names.length > 0 ? names : undefined;
+  const list = named ? named.join(english ? ', ' : '، ') : '';
+  const more = named && bad > named.length ? ` +${bad - named.length}` : '';
   const body = kind === 'recovered'
     ? (warn > 0
       ? (english ? `No programs down; ${warn} slow` : `لا برامج متوقفة؛ بطيئة: ${warn}`)
       : (english ? 'All programs are back' : 'عادت كل البرامج للعمل'))
-    : english ? (bad === 1 ? '1 program is down' : `${bad} programs are down`)
-      : bad === 1 ? 'برنامج واحد متوقف' : bad === 2 ? 'برنامجان متوقفان' : bad <= 10 ? `${bad} برامج متوقفة` : `${bad} برنامجاً متوقفاً`;
-  return { title: english ? 'Orbit' : 'أوربت', body, ...(sound ? { sound: 'default' as const } : {}) };
+    : named && bad === 1 ? (english ? `${list} is down` : `${list} متوقف`)
+      : english ? (bad === 1 ? '1 program is down' : `${bad} programs are down`) + (named ? `: ${list}${more}` : '')
+        : (bad === 1 ? 'برنامج واحد متوقف' : bad === 2 ? 'برنامجان متوقفان' : bad <= 10 ? `${bad} برامج متوقفة` : `${bad} برنامجاً متوقفاً`) + (named ? `: ${list}${more}` : '');
+  return { title: english ? 'Orbit' : 'أوربت', body: body.slice(0, 140), ...(sound ? { sound: 'default' as const } : {}) };
 }
 
 export function liveActivityPayload(event: LiveActivityEvent, contentState: Record<string, unknown>, nowSeconds: number, alert?: LiveAlert): string {

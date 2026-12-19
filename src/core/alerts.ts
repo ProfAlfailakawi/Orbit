@@ -1,17 +1,25 @@
 /** When to tell the owner. Pure: compares what is wrong now with what was wrong last time. */
 import type { ProgramRow } from './fleetStatus.ts';
-import { VISITOR_COUNT_SUFFIX } from './sensor.ts';
+import { VISITOR_COUNT_SUFFIX, scrubText, redactPathIds } from './sensor.ts';
+import { displayName } from './displayName.ts';
 
 export interface AlertMemory { initialized: boolean; signatures: Record<string, string> }
-export interface PushMessage { kind: 'problem' | 'recovered' | 'summary'; title: string; body: string; tag: string; url: string }
+export interface PushMessage { kind: 'problem' | 'early' | 'recovered' | 'summary'; title: string; body: string; tag: string; url: string }
 
 const MAX_SEPARATE = 3;
 
 /**
- * Notification privacy: a push shows only the kind of event and a count, never a program name or error text
- * (the lock screen goes through Apple/Google). Details are read in the app after opening. Tags and urls are unchanged.
+ * The generic text, kept as the fallback when a program's name or problem text is missing.
+ * Otherwise a push says what happened in one short line: «🔴 NAHJ | الموقع لا يستجيب». The owner is the only recipient;
+ * free text is scrubbed of links, ids and emails and clipped, and tags, urls and thread ids are unchanged.
  */
 const OPEN_FOR_DETAILS = 'افتح أوربت للتفاصيل.';
+const MAX_TITLE = 60;
+const MAX_BODY = 140;
+
+const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text);
+/** Free text for the lock screen: no links, ids or emails, one line, clipped. */
+export const pushLine = (text: string, max = MAX_BODY) => clip(redactPathIds(scrubText(text || '')).replace(/\s+/g, ' ').trim(), max);
 
 /**
  * What identifies a problem for alerting: its text without visitor counts («(3 زوار)») and with its parts in a fixed order, so one
@@ -32,15 +40,24 @@ export function computeAlertChanges(rows: ProgramRow[], memory: AlertMemory | un
   if (!memory?.initialized) return { messages: [], next };
 
   const problems: PushMessage[] = [];
+  const problemNames: string[] = [];
   const recovered: PushMessage[] = [];
   for (const row of rows) {
     const before = alertSignature(memory.signatures[row.platform.id] ?? '');
     const now = signatures[row.platform.id];
-    if (now && now !== before) problems.push({ kind: 'problem', title: 'مشكلة جديدة في أحد برامجك', body: OPEN_FOR_DETAILS, tag: 'orbit-' + row.platform.id, url: '/' });
-    else if (!now && before && row.tone !== 'bad' && !row.early) recovered.push({ kind: 'recovered', title: 'عاد أحد برامجك للعمل', body: OPEN_FOR_DETAILS, tag: 'orbit-' + row.platform.id, url: '/' });
+    const name = pushLine(displayName(row.platform), MAX_TITLE - 3);
+    const tag = 'orbit-' + row.platform.id;
+    if (now && now !== before) {
+      const early = row.tone !== 'bad' && !!row.early;
+      problemNames.push(name);
+      problems.push({ kind: early ? 'early' : 'problem', title: name ? `${early ? '🟡' : '🔴'} ${name}` : 'مشكلة جديدة في أحد برامجك', body: pushLine(row.text.replace(VISITOR_COUNT_SUFFIX, '')) || OPEN_FOR_DETAILS, tag, url: '/' });
+    } else if (!now && before && row.tone !== 'bad' && !row.early) {
+      recovered.push({ kind: 'recovered', title: name ? `🟢 عاد ${name}` : 'عاد أحد برامجك للعمل', body: before ? 'كانت: ' + pushLine(before, MAX_BODY - 6) : OPEN_FOR_DETAILS, tag, url: '/' });
+    }
   }
+  const shown = problemNames.slice(0, 3).join('، ');
   const messages = problems.length > MAX_SEPARATE
-    ? [{ kind: 'summary' as const, title: 'أوربت', body: `${problems.length} برامج فيها مشاكل جديدة. ${OPEN_FOR_DETAILS}`, tag: 'orbit-summary', url: '/' }]
+    ? [{ kind: 'summary' as const, title: `🔴 ${problems.length} برامج فيها مشاكل`, body: clip(shown + (problems.length > 3 ? ` +${problems.length - 3}` : ''), MAX_BODY), tag: 'orbit-summary', url: '/' }]
     : problems;
   return { messages: [...messages, ...recovered.slice(0, MAX_SEPARATE)], next };
 }
