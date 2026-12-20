@@ -120,6 +120,8 @@ struct OMenu: ToolbarContent {
 /// The Duo-closed rail's top capsule on a web-first tab: the two things أوربت does from anywhere. A check only reads;
 /// «إضافة برنامج» opens the page's form and adds nothing until the person confirms there.
 struct OrbitWebRailButtons: View {
+    /// Drawn by the Duo-open rail itself (rules v1.1).
+    var inRail = false
     @ObservedObject private var native = OrbitNative.shared
     var body: some View {
         Button {
@@ -132,7 +134,7 @@ struct OrbitWebRailButtons: View {
             ShellModel.shared.openAddProgram()
         } label: { Image(systemName: "plus") }
         .accessibilityLabel(native.english ? "Add a program" : "إضافة برنامج")
-        ShellRailButtons()
+        ShellRailButtons(inRail: inRail)
     }
 }
 
