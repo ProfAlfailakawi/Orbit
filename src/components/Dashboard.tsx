@@ -5,7 +5,7 @@ import { apiFetch } from '../core/api';
 import { displayName } from '../core/displayName';
 import { plainFailure, plainStatus, type Plain } from '../core/plainError';
 import { ErrorDetails } from './ErrorDetails';
-import { buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
+import { buildCsv, buildCopyText, lastCheckLabel, type ProgramRow, type RowTone, type Summary } from '../core/fleetStatus';
 import { listenForAsks } from '../native/orbitAsk';
 import { BOOK_QUERY, ProgramFacts, useKeepPlace } from './DuoBook';
 import { REWIND_HOURS, agoLabel, driftMarks, driftStart, momentText, toneAt } from '../core/rewind';
@@ -262,6 +262,13 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
     } else setManualText(text);
   };
 
+  const [csvCopied, setCsvCopied] = useState(false);
+  const copyCsv = async () => {
+    const text = buildCsv(rows);
+    if (await copyToClipboard(text)) { setManualText(null); setCsvCopied(true); window.setTimeout(() => setCsvCopied(false), 2500); }
+    else setManualText(text);
+  };
+
   const [weekly, setWeekly] = useState<'idle' | 'loading' | 'copied' | 'failed'>('idle');
   const copyWeekly = async () => {
     setWeekly('loading');
@@ -430,6 +437,9 @@ export function Dashboard({ isDemo = false, rows, logos, summary, platforms, tok
             <button type="button" className="btn btn-add btn-add-program" onClick={() => setAddOpen(true)}><Icon name="plus" />إضافة برنامج</button>
             {!isDemo && <button type="button" className={'btn btn-add' + (weekly === 'copied' ? ' is-copied' : weekly === 'failed' ? ' is-failed' : '')} disabled={weekly === 'loading'} aria-busy={weekly === 'loading'} onClick={() => void copyWeekly()}>
                 {weekly !== 'copied' && <Icon name="calendar" />}{weekly === 'copied' ? 'نُسخ تقرير الأسبوع' : weekly === 'failed' ? 'تعذر جلب التقرير' : 'تقرير الأسبوع'}
+              </button>}
+            {rows.length > 0 && <button type="button" className={'btn btn-add' + (csvCopied ? ' is-copied' : '')} onClick={() => void copyCsv()}>
+                {!csvCopied && <Icon name="copy" />}{csvCopied ? 'نُسخ الجدول' : 'جدول CSV'}
               </button>}
           </div>
         )}

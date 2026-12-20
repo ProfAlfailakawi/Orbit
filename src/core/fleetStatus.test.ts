@@ -110,3 +110,12 @@ test('the owner is told when the automatic watch itself has gone quiet', () => {
   assert.equal(watchHealth([app('B')], now), null, 'no site to watch means nothing to be stale');
   assert.deepEqual([minutesPhrase(45), minutesPhrase(200), minutesPhrase(60 * 30)], ['45 دقيقة', '3 ساعات', 'يوم']);
 });
+
+test('buildCsv quotes cells, keeps one header row and a BOM for spreadsheets', async () => {
+  const { buildCsv } = await import('./fleetStatus.ts');
+  const csv = buildCsv([{ platform: { nameAr: 'برنامج "أ"', codeName: 'a' }, tone: 'ok', text: 'سطر\nثانٍ', incidents: [] } as never]);
+  const lines = csv.replace('\ufeff', '').split('\n');
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1], '"برنامج ""أ""","ok","سطر ثانٍ","0"');
+  assert.ok(csv.startsWith('\ufeff'));
+});

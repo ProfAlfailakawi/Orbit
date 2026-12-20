@@ -123,6 +123,14 @@ export function buildCopyText(rows: ProgramRow[], scope: 'all' | string): string
   return [report, ...missions].join('\n\n');
 }
 
+/** The fleet as CSV (UTF-8, comma separated, quoted): program, status tone, plain sentence, open problems. For a spreadsheet. */
+export function buildCsv(rows: ProgramRow[]): string {
+  const cell = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""').replace(/[\r\n]+/g, ' ') + '"';
+  const lines = [['البرنامج', 'الحالة', 'الوصف', 'مشاكل مفتوحة'].map(cell).join(',')];
+  for (const r of rows) lines.push([r.platform.nameAr || r.platform.codeName, r.tone, r.text, r.incidents.length].map(cell).join(','));
+  return '\ufeff' + lines.join('\n');
+}
+
 /** Cloud Scheduler checks every five minutes in production. */
 export const WATCH_SCHEDULE_INTERVAL_MINUTES = 5;
 /** Allow two missed runs before the dashboard reports that the watch itself stopped. */
