@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import type { AddressInfo } from 'node:net';
 import { createDemoGate, createDemoStore, buildDemoState, demoEnabled, DEMO_HEADER } from './demoSandbox.ts';
-import { REVIEW_DEMO_ACCESS_CODE } from '../shared/review-demo-entry.ts';
+// Test-only fixture: the real code lives in Secret Manager and is never in the repository.
+const REVIEW_DEMO_ACCESS_CODE = 'fixturecode0001';
 
 /** A stand-in for every real handler: any hit means isolation failed. It would leak a "real" token and log line. */
 async function boot(enabled = true, max = 200) {
   const hits: string[] = [];
   const app = express();
   app.use(express.json());
-  const { gate } = createDemoGate({ enabled: () => enabled, store: createDemoStore(30 * 60_000, max) });
+  const { gate } = createDemoGate({ enabled: () => enabled, expectedCode: () => REVIEW_DEMO_ACCESS_CODE, store: createDemoStore(30 * 60_000, max) });
   app.use('/api', gate);
   app.use((req, res) => { hits.push(`${req.method} ${req.path}`); res.json({ real: true, token: 'ghp_REALTOKEN', log: 'REAL-CLOUD-RUN-LOG', github: 'api.github.com' }); });
   const server = app.listen(0);

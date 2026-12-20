@@ -964,7 +964,6 @@ html[data-device="duo"] .rs-bad .rs-info span { overflow-wrap: normal; word-brea
   .space-planet.is-warn i { box-shadow: 0 0 0 3px rgba(255, 181, 71, .2), 0 0 10px var(--sp-warn); }
   .space-core { box-shadow: 0 0 40px 10px rgba(80, 230, 190, .3); }
   .login-space .login-intro h1 { margin-top: 14px; }
-  .login-kpi-note { display: none; }
 }
 @media (max-width: 899px) and (min-height: 521px) and (max-height: 760px) and (orientation: portrait) { .login-space { --orb: min(150px, 40vw); } .login-space .login-lead { display: none; } }
 

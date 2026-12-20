@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, clearOrbitSessionToken, setOrbitSessionToken } from './core/api';
 import { forgetDemoId, readDemoId, rememberDemoId } from './core/demoTransport';
-import { isReviewDemoAccessCode } from './shared/review-demo-entry';
+import { looksLikeReviewDemoCode } from './shared/review-demo-entry';
 import { SERVER_BACK_EVENT } from './core/updatingNotice';
 import type { IncidentCaseFile, PlatformLifecycleState, PlatformRecord, RadarEvent } from './core/types';
 import { buildCopyText, buildRows, lastCheckLabel, lastVerifiedAt, minutesPhrase, sharedLinkReason, summarize, watchHealth } from './core/fleetStatus';
@@ -55,7 +55,7 @@ const ORBIT_NATIVE_ITEMS = [
   { id: 'account', label: 'الحساب', symbol: 'person.crop.circle', tab: true },
 ];
 
-export default function App() {
+function OrbitApp() {
   const online = useOnline();
   const [isLocked, setIsLocked] = useState(true);
   // Until the first session answer arrives we do not know whether to show the sign-in form, so a signed-in operator never sees it flash.
@@ -293,16 +293,20 @@ export default function App() {
   }, []);
 
   // No visible demo button: the isolated demo opens only when the reserved reviewer code is typed in the login field.
-  const handleDemoEnter = async (code: string) => {
+  // Returns true when the demo opened (or showed its own error); false when the server did not recognise the code,
+  // so the normal sign-in continues.
+  const handleDemoEnter = async (code: string): Promise<boolean> => {
     setAuthError(null);
     try {
       const res = await fetch('/api/demo/enter', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ code }) });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data || !rememberDemoId(data.sessionId)) { setAuthError(plainFailure(data?.error || 'تعذر فتح العرض التجريبي الآن.', 'تعذر فتح العرض التجريبي الآن.')); return; }
+      if (res.status === 403 || res.status === 404) return false;
+      if (!res.ok || !data || !rememberDemoId(data.sessionId)) { setAuthError(plainFailure(data?.error || 'تعذر فتح العرض التجريبي الآن.', 'تعذر فتح العرض التجريبي الآن.')); return true; }
       clearOrbitSessionToken();
       setIsDemo(true);
       setIsLocked(false);
-    } catch (error) { setAuthError(plainFailure(error, 'تعذر الاتصال بالخادم.')); }
+      return true;
+    } catch { return false; }
   };
 
   /** Both sign-ins (the code, or «الدخول بالبصمة») end here with the same session answer. */
@@ -317,7 +321,7 @@ export default function App() {
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setAuthError(null);
-    if (isReviewDemoAccessCode(passkeyInput)) { await handleDemoEnter(passkeyInput); setPasskeyInput(''); return; }
+    if (looksLikeReviewDemoCode(passkeyInput) && await handleDemoEnter(passkeyInput)) { setPasskeyInput(''); return; }
     try {
       const res = await apiFetch('/api/auth/verify', {
         method: 'POST',
@@ -607,7 +611,6 @@ export default function App() {
                 <strong>حالة البرامج</strong>
                 <span>{stateError || !online || watch?.stale ? "آخر قراءة قديمة، تحقق من الاتصال والرصد." : summary.headline}</span>
                 <span>{lastCheckAt ? "آخر تحقق " + new Date(lastCheckAt).toLocaleString("ar-KW") : "لم يكتمل التحقق بعد"}</span>
-                <button type="button" className="btn" disabled={isSyncing} onClick={() => void handleSync()}>تحديث الحالة</button>
               </div>
             </details>
           )}
@@ -684,4 +687,26 @@ export default function App() {
       />
     </div>
   );
+}
+
+/** Any address other than the single page itself says so plainly (the host rewrites every path to this page). */
+function isKnownPath(pathname: string) { return pathname === '/' || pathname === '/index.html'; }
+
+export default function App() {
+  if (typeof window !== 'undefined' && !isKnownPath(window.location.pathname)) {
+    return (
+      <div className="login-wrap login-space" dir="rtl">
+        <div className="space-scene" aria-hidden="true"><div className="space-stars" /></div>
+        <div className="login-stage">
+          <section className="login-intro" aria-label="الصفحة غير موجودة">
+            <div className="login-logo"><img src="/icon.svg" alt="" width={48} height={48} /><span>أوربت</span></div>
+            <h1>غير موجود</h1>
+            <p className="login-lead">هذا الرابط لا يقود إلى صفحة في أوربت.</p>
+            <a className="btn btn-primary" href="/" style={{ textDecoration: "none" }}>العودة إلى أوربت</a>
+          </section>
+        </div>
+      </div>
+    );
+  }
+  return <OrbitApp />;
 }

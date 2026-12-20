@@ -142,7 +142,7 @@ export function readDemoId(req: express.Request): string {
 }
 
 /** البوابة. تُركَّب أولًا على `/api` — انظر server.ts. */
-export function createDemoGate(options: { enabled?: () => boolean; store?: ReturnType<typeof createDemoStore> } = {}) {
+export function createDemoGate(options: { enabled?: () => boolean; expectedCode?: () => string; store?: ReturnType<typeof createDemoStore> } = {}) {
   const enabled = options.enabled ?? (() => demoEnabled());
   const store = options.store ?? createDemoStore();
   const enterHits = new Map<string, { count: number; resetAt: number }>();
@@ -163,7 +163,7 @@ export function createDemoGate(options: { enabled?: () => boolean; store?: Retur
       // The sandbox opens only for the reserved reviewer code (no visible button anywhere): a wrong or missing
       // code is refused before any sandbox is created or any rate-limit slot is spent on it.
       const code = (req.body && typeof req.body === 'object') ? (req.body as Record<string, unknown>).code : undefined;
-      if (!isReviewDemoAccessCode(code)) return void res.status(403).json({ error: 'رمز غير صحيح.' });
+      if (!isReviewDemoAccessCode(code, options.expectedCode ? options.expectedCode() : undefined)) return void res.status(403).json({ error: 'رمز غير صحيح.' });
       const now = Date.now();
       const key = req.ip || 'unknown';
       const hit = enterHits.get(key);
