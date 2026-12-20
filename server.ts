@@ -301,6 +301,7 @@ loadStateFromDisk();
 
 // Idempotency & Rate-limiting store
 const processedIdempotencyKeys = new Set<string>();
+const MAX_IDEMPOTENCY_KEYS = 2000; // bounded: the oldest key is dropped first (Sets keep insertion order)
 
 const LOGO_SNAPSHOT_PATH = path.join(__dirname, '.orbit-logos.json');
 const SITE_SNAPSHOT_PATH = path.join(__dirname, '.orbit-sites.json');
@@ -547,7 +548,7 @@ async function startServer() {
     return {
       httpOnly: true,
       secure: isHttps,
-      sameSite: isHttps ? 'none' : 'lax',
+      sameSite: 'lax', // the site and the app shells load it top-level on this origin; a bearer fallback exists for anything else
       path: '/api',
       ...(typeof maxAge === 'number' ? { maxAge } : {}),
     };
@@ -847,6 +848,11 @@ async function startServer() {
     res.locals.sessionExpiresAt = expiry;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const origin = req.get('origin');
+      // No Origin header: only a bearer-token caller (not a cookie, which a foreign page could ride) or a browser
+      // that says the request is same-origin / user-initiated may write.
+      if (!origin && !req.get('authorization') && !['same-origin', 'none'].includes(String(req.get('sec-fetch-site') || ''))) {
+        return res.status(403).json({ error: 'Origin required' });
+      }
       const host = req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host');
       if (origin) {
         try {
@@ -1604,6 +1610,7 @@ async function startServer() {
     }
     if (idempotencyKey) {
       processedIdempotencyKeys.add(idempotencyKey);
+      while (processedIdempotencyKeys.size > MAX_IDEMPOTENCY_KEYS) processedIdempotencyKeys.delete(processedIdempotencyKeys.values().next().value as string);
     }
 
     const {

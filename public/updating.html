@@ -146,6 +146,11 @@ h1{margin:0;font-family:"Orbit Display","Orbit Sans",sans-serif;font-size:clamp(
 @media (prefers-reduced-motion:reduce){
   .stars i,.blip{animation:none}
 }
+/* Desktop (not a Duo posture): words centred on the start half, the whole planet centred on the other half, nothing cropped. */
+@media screen and (min-width:1001px) and (min-height:560px){
+  .hud{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;max-width:46%;padding-top:0;padding-inline:max(56px,6vw)}
+  .scene{inset-inline:auto 4%;margin:0;bottom:auto;top:50%;transform:translateY(-50%);width:min(46%,86vh)}
+}
 /* last on purpose: the posture rules above set padding-inline too */
 @media screen and (orientation:portrait) and (max-width:720px),screen and (orientation:landscape) and (min-width:540px) and (max-width:1000px) and (min-height:300px) and (max-height:519px),screen and (orientation:landscape) and (min-width:540px) and (max-width:720px) and (min-height:520px) and (max-height:960px),screen and (horizontal-viewport-segments:2){.hud{padding-right:calc(max(20px,env(safe-area-inset-right)) + var(--duo-reserve-r))}.telemetry{align-items:flex-start}.telemetry .blip{margin-top:.45em}.telemetry span{white-space:normal;overflow-wrap:anywhere;min-width:0}}
 </style>

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isNativeShell, isNativeIOS, publishesNativeData, pushBlockedMessage, pushInstallMessage } from './native.ts';
-import { REVIEW_DEMO_ACCESS_CODE } from '../shared/review-demo-entry.ts';
 
 const g = globalThis as any;
 test('browser: no Capacitor keeps the web wording', () => {
@@ -46,10 +45,10 @@ test('the page never opens the demo by itself and never carries the reviewer cod
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   // No shell-specific branch in sign-in.
   assert.doesNotMatch(app, /__orbitMacShell|isMacShell/);
-  assert.equal(app.includes(REVIEW_DEMO_ACCESS_CODE), false);
+  assert.doesNotMatch(app, /'[a-z0-9]{14}'/);
   // The demo opens from one place only: the login form, when the typed code is the reserved one.
   const calls = app.match(/handleDemoEnter\(/g) || [];
   assert.equal(calls.length, 1);
-  assert.match(app, /if \(isReviewDemoAccessCode\(passkeyInput\)\) \{ await handleDemoEnter\(passkeyInput\)/);
+  assert.match(app, /looksLikeReviewDemoCode\(passkeyInput\) && await handleDemoEnter\(passkeyInput\)/);
   assert.match(app, /apiFetch\('\/api\/auth\/session'\)/);
 });

@@ -49,7 +49,7 @@ jobs:
           # secret metadata read permission, so `secrets describe` is not a
           # reliable test for whether the runtime secret exists.
           # APNs key for the iPhone app: --set-secrets replaces every binding, so it must be listed here or each deploy drops it.
-          SECRET_BINDINGS="ORBIT_OPERATOR_PASSKEY=ORBIT_OPERATOR_PASSKEY:latest,GITHUB_READ_ONLY_TOKEN=GITHUB_READ_ONLY_TOKEN:latest,APNS_KEY_P8=apns-key-p8:latest"
+          SECRET_BINDINGS="ORBIT_OPERATOR_PASSKEY=ORBIT_OPERATOR_PASSKEY:latest,GITHUB_READ_ONLY_TOKEN=GITHUB_READ_ONLY_TOKEN:latest,APNS_KEY_P8=apns-key-p8:latest,ORBIT_REVIEW_DEMO_CODE=ORBIT_REVIEW_DEMO_CODE:latest"
           # GitHub App: its private key never expires and ORBIT mints hourly tokens from it.
           # Bound only once the repository variable is set, i.e. after the secret exists.
           GITHUB_APP_ENV=""
