@@ -38,7 +38,8 @@ export function applyThemePref(pref: ThemePref) {
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
   root.setAttribute('data-theme-pref', pref);
-  root.style.colorScheme = theme;
+  // «only»: بلا هذه الكلمة يعيد Safari (Adaptive Dark Mode) تلوين النهاري على جهاز ليلي.
+  root.style.colorScheme = theme === 'dark' ? 'dark' : 'only light';
   document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute('content', THEME_COLORS[theme]));
 }
 

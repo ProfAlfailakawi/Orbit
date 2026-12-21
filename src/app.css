@@ -32,7 +32,7 @@
   --duo-extra: 0px;     /* book spread only: how far below the bar the first content starts instead */
   /* One type scale, seven steps (12.5 · 14 · 16 · 19 · 24 · 30 · 38 px). Every fixed font-size uses one of them. */
   --fs-xs: .78rem; --fs-sm: .88rem; --fs-md: 1rem; --fs-lg: 1.2rem; --fs-xl: 1.5rem; --fs-2xl: 1.9rem; --fs-3xl: 2.4rem;
-  color-scheme: light;
+  color-scheme: only light;
 }
 /* «ليلي»: chosen, or «تلقائي» on a dark device. data-theme is set before the first paint (index.html, src/lib/theme.ts). */
 html[data-theme="dark"] {
@@ -1036,7 +1036,7 @@ html[data-theme="light"] .shell:not(.login-wrap) { background: var(--grain) 0 0 
 /* Sign-in, daylight: the same orbit scene on a morning sky. */
 html[data-theme="light"] .login-space {
   --sp-bg: #eef3fb; --sp-ink: #0f1a36; --sp-muted: #45526e; --sp-ok: #0f9a72; --sp-warn: #c77700; --sp-violet: #5b4bd6;
-  color-scheme: light;
+  color-scheme: only light;
   background: radial-gradient(700px 700px at 32% 50%, rgba(110, 124, 245, .16), transparent 65%), radial-gradient(500px 400px at 100% 0, rgba(64, 196, 168, .16), transparent 70%), linear-gradient(180deg, #f6f9ff, var(--sp-bg));
 }
 html[data-theme="light"] .space-stars { opacity: .45; background-image: radial-gradient(1.2px 1.2px at 20% 30%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 70% 80%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 40% 70%, #3ea58d, transparent), radial-gradient(1.2px 1.2px at 85% 20%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 10% 85%, #7a8ccc, transparent), radial-gradient(1.2px 1.2px at 55% 12%, #3ea58d, transparent); }
