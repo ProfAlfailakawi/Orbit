@@ -109,6 +109,16 @@ jobs:
               if path.startswith("windows/")
               and PurePosixPath(path).suffix.lower() not in docs
           ]
+          # An Android version number has no Windows counterpart. Only a change limited to
+          # versionCode/versionName lines passes; any other line still needs Windows.
+          version_file = "google/android/app/build.gradle"
+          if native == [version_file] and not windows:
+              import re
+              diff = subprocess.check_output(["git", "diff", "-U0", f"{base}...{head}", "--", version_file], text=True)
+              edits = [l for l in diff.splitlines() if l[:1] in "+-" and not l.startswith(("+++ ", "--- "))]
+              if edits and all(re.fullmatch(r'[+-]\s*version(Code\s+\d+|Name\s+"[\d.]+")\s*', l) for l in edits):
+                  print("✓ Android version number only: nothing to mirror in Windows.")
+                  sys.exit(0)
           # ActivityKit has no Windows runtime counterpart. Keep the exception limited to
           # Orbit's incident presentation and its contract/tests, with an explicit PR rationale.
           activitykit_files = {
