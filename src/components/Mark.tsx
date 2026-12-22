@@ -1,7 +1,6 @@
 import React from 'react';
 
-/** ORBIT mark: a ring with a small satellite. Decorative; the word «أوربت» always accompanies it. */
-/** شعار أوربت كما في أيقونة التطبيق، من ملف واحد، فلا ينفصل رسم الترويسة عن الأيقونة. */
+/** شعار أوربت كما في أيقونة التطبيق، من ملف واحد، فلا ينفصل رسم الترويسة عن الأيقونة. زخرفي: كلمة «أوربت» ترافقه دائمًا. */
 export function Mark({ size = 28 }: { size?: number }) {
   return <img className="mark" src="/icon.svg" width={size} height={size} alt="" aria-hidden="true" />;
 }
