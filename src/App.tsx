@@ -698,7 +698,7 @@ export default function App() {
       <div className="login-wrap login-space" dir="rtl">
         <div className="space-scene" aria-hidden="true"><div className="space-stars" /></div>
         <div className="login-stage">
-          <section className="login-intro" aria-label="الصفحة غير موجودة">
+          <section className="login-intro is-lost" aria-label="الصفحة غير موجودة">
             <div className="login-logo"><img src="/icon.svg" alt="" width={48} height={48} /><span>أوربت</span></div>
             <h1>غير موجود</h1>
             <p className="login-lead">هذا الرابط لا يقود إلى صفحة في أوربت.</p>
