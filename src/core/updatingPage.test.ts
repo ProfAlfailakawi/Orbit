@@ -121,10 +121,10 @@ test('success, redirects, /api, non-GET and non-navigation requests are left alo
 
 test('install precaches the page in the versioned cache; without it the raw answer passes through', async () => {
   const source = read('public/sw.js');
-  assert.match(source, /orbit-mission-control-v3/);
+  assert.match(source, /orbit-mission-control-v4/);
   const sw = worker(deploying(502));
   await sw.lifecycle('install');
-  assert.ok(sw.store.get('orbit-mission-control-v3')?.has('/updating.html'));
+  assert.ok(sw.store.get('orbit-mission-control-v4')?.has('/updating.html'));
   const empty = worker(deploying(502));
   assert.equal((await empty.request('/x')).response?.status, 502);
   assert.match(source, /addEventListener\('push'/);
