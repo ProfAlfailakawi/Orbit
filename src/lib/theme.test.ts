@@ -31,6 +31,10 @@ test('appearance is applied before the first paint, with the same key and colour
   assert.match(html, /data-theme/);
   for (const colour of Object.values(THEME_COLORS)) assert.ok(html.includes(colour), `theme-color ${colour} missing`);
   assert.match(html, /<meta name="color-scheme" content="light dark"/);
+  // Without "only", Safari's Adaptive Dark Mode recolours «نهاري» on a dark device.
+  assert.match(html, /colorScheme = dark \? 'dark' : 'only light'/);
+  assert.match(read('src/lib/theme.ts'), /'only light'/);
+  assert.ok(!/color-scheme:\s*light\s*[;}]/.test(read('src/app.css')), 'light must be declared as "only light"');
 });
 
 test('appearance: the stylesheet themes by data-theme, never by the media query alone (a choice must win over the device)', () => {
