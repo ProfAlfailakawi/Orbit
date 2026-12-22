@@ -1,4 +1,4 @@
-const CACHE_NAME = 'orbit-mission-control-v3';
+const CACHE_NAME = 'orbit-mission-control-v4';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg', '/updating.html'];
 
 // «أوربت يتلقّى تحديثاً» بدل صفحة Google الإنجليزية: أثناء النشر يتبدّل الخادم فتجيب
