@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applySensor, createSensorHub, freshSensorProblems, originOf, parseSensorBody, redactPathIds, scrubText, sensorNoteLines, sensorClientAddress, sensorNoteTexts, sensorTrailLines, visitorsLabel } from './sensor.ts';
+import { applySensor, confirmFindings, createSensorHub, freshSensorProblems, originOf, parseSensorBody, redactPathIds, scrubText, sensorNoteLines, sensorClientAddress, sensorNoteTexts, reportsToCheck, sensorTrailLines, unconfirmedReports, visitorsLabel } from './sensor.ts';
 import type { PlatformRecord } from './types.ts';
 
 const body = (s: string, r: unknown[]) => JSON.stringify({ s, r });
+/** As if ORBIT's own check had just reproduced everything on the record. */
+const seenByOrbit = (p: PlatformRecord, at: string) => confirmFindings(p, new Set((p.sensorEvidence || []).map(e => e.text)), at);
 
 test('parse accepts clean reports and strips urls/queries and secrets', () => {
   const out = parseSensorBody(body('sess_123456', [{ k: 'resource', m: 'failed https://a.app/x.js?token=abc ghp_abcdefghijklmnop1234', p: '/home?x=1' }, { k: 'bogus', m: 'x' }, { k: 'error', m: '' }]));
@@ -88,6 +90,7 @@ test('an old incident is not kept alive by another visitor reporting something e
   // 7 hours later a different, new finding arrives; the hub still holds the old one (24h window) and passes it again
   const later = new Date(t0.getTime() + 7 * 3_600_000);
   p = applySensor(p, [incident, finding('جديد', { lastAt: later.toISOString() })], later.toISOString());
+  p = seenByOrbit(p, later.toISOString());
   const live = freshSensorProblems(p, later.getTime());
   assert.equal(live.length, 1);
   assert.match(live[0], /جديد/);
@@ -105,8 +108,13 @@ const finding = (text: string, extra = {}) => ({ text, page: '/pay', visitors: 2
 test('record helpers', () => {
   const p = { id: 'a' } as PlatformRecord; const now = new Date().toISOString();
   assert.equal(applySensor(p, [], now), p);
-  const q = applySensor(p, [finding('m')], now);
+  const reported = applySensor(p, [finding('m')], now);
+  assert.deepEqual(freshSensorProblems(reported), [], 'a report is not a problem until ORBIT saw it');
+  assert.deepEqual(unconfirmedReports(reported).map(e => e.text), ['m']);
+  const q = seenByOrbit(reported, now);
   assert.deepEqual(freshSensorProblems(q), ['m (زائران)']);
+  assert.deepEqual(unconfirmedReports(q), []);
+  assert.deepEqual(freshSensorProblems(applySensor(q, [finding('m', { visitors: 3 })], now)), ['m (3 زوار)'], 'the mark survives the next report');
   assert.deepEqual(freshSensorProblems({ ...q, sensorCheckedAt: new Date(Date.now() - 7 * 3_600_000).toISOString() }), []);
   assert.equal(originOf('https://a.app/path?x'), 'https://a.app');
   assert.equal(originOf('http://a.app'), null);
@@ -123,7 +131,7 @@ test('a restart that empties the hub does not erase recent findings, but old one
 });
 
 test('the trail lines tell Claude where and what happened', () => {
-  const q = applySensor({ id: 'a' } as PlatformRecord, [finding('خطأ برمجي: boom')], new Date().toISOString());
+  const q = seenByOrbit(applySensor({ id: 'a' } as PlatformRecord, [finding('خطأ برمجي: boom')], new Date().toISOString()), new Date().toISOString());
   const text = sensorTrailLines(q).join('\n');
   assert.match(text, /ما فعله الزائر قبل الخطأ: نقر button#pay/);
   assert.match(text, /موضع الخطأ: at pay \(\/app\.js:3:9\)/);
@@ -176,15 +184,15 @@ test('findings saved before notes existed are judged by the current rules and th
       saved('طلب من الموقع يفشل عند الزوّار: HTTP 503 /api/pay', 2),
     ],
   } as unknown as PlatformRecord;
-  const live = freshSensorProblems(legacy, t0.getTime() + 60_000);
+  const live = freshSensorProblems(seenByOrbit(legacy, t0.toISOString()), t0.getTime() + 60_000);
   assert.equal(live.length, 1, 'only the 503 seen by two visitors is still a problem');
   assert.match(live[0], /HTTP 503/);
   assert.equal(sensorNoteLines(legacy, t0.getTime() + 60_000).length, 2, 'the connection failure and the single-visitor error are notes');
   // later reports keep arriving, but they do not renew the old entries: they were stamped with when the sensor last reported
   let p = applySensor(legacy, [], new Date(t0.getTime() + 1_000).toISOString());
   p = applySensor(p, [], new Date(t0.getTime() + 5 * 3_600_000).toISOString());
-  assert.equal(freshSensorProblems(p, t0.getTime() + 5.5 * 3_600_000).length, 1);
-  assert.deepEqual(freshSensorProblems(p, t0.getTime() + 7 * 3_600_000), [], 'six hours after the last time it was seen, it is gone');
+  assert.equal(unconfirmedReports(p, t0.getTime() + 5.5 * 3_600_000).length, 1);
+  assert.deepEqual(unconfirmedReports(p, t0.getTime() + 7 * 3_600_000), [], 'six hours after the last time it was seen, it is gone');
 });
 
 test('a stored application error that merely quotes the failure phrase is still a problem at two visitors', () => {
@@ -196,7 +204,7 @@ test('a stored application error that merely quotes the failure phrase is still 
       { text: 'عملية داخل الموقع فشلت عند الزوّار: فشل الاتصال /api/x', page: '/', visitors: 2, stack: [], steps: [] },
     ],
   } as unknown as PlatformRecord;
-  const live = freshSensorProblems(p, t0.getTime() + 60_000);
+  const live = freshSensorProblems(seenByOrbit(p, t0.toISOString()), t0.getTime() + 60_000);
   assert.equal(live.length, 2, 'only a stored request finding is treated as a connection failure');
 });
 
@@ -257,4 +265,19 @@ test('a failed Google push registration is labelled as the external FCM service,
   assert.match(sensorLabel('request', 'فشل الاتصال /v1/projects/:id/registrations'), /FCM/);
   assert.equal(sensorLabel('request', 'HTTP 503 /api/v1/audience/pulse'), 'طلب من الموقع يفشل عند الزوّار');
   assert.equal(sensorLabel('error', 'x /v1/projects/a/registrations'), 'خطأ برمجي ظهر لزوّار الموقع');
+});
+
+test('ORBIT looks again at a confirmed finding after an hour, and an old confirmation alone does not keep it alive', () => {
+  const t0 = new Date('2026-01-01T10:00:00Z');
+  const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
+  const reported = (h: number) => finding('طلب يفشل', { lastAt: at(h).toISOString() });
+  let p = applySensor({ id: 'a' } as PlatformRecord, [reported(0)], at(0).toISOString());
+  assert.deepEqual(reportsToCheck(p, at(0).getTime()), ['طلب يفشل']);
+  p = seenByOrbit(p, at(0).toISOString());
+  assert.deepEqual(reportsToCheck(p, at(0.5).getTime()), []);
+  p = applySensor(p, [reported(2)], at(2).toISOString());
+  assert.deepEqual(reportsToCheck(p, at(2).getTime()), ['طلب يفشل']);
+  assert.equal(freshSensorProblems(p, at(2).getTime()).length, 1, 'it stays a problem while ORBIT looks');
+  p = applySensor(p, [reported(7)], at(7).toISOString());
+  assert.deepEqual(freshSensorProblems(p, at(7).getTime()), []);
 });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRows, sharedLinkReason, summarize, programsPhrase, lastCheckLabel, buildCopyText, watchHealth, minutesPhrase, WATCH_STALE_MINUTES, WATCH_SCHEDULE_INTERVAL_MINUTES } from './fleetStatus.ts';
+import { buildRows, REPORTED_TEXT, sharedLinkReason, summarize, programsPhrase, lastCheckLabel, buildCopyText, watchHealth, minutesPhrase, WATCH_STALE_MINUTES, WATCH_SCHEDULE_INTERVAL_MINUTES } from './fleetStatus.ts';
 import { applyCert } from './certs.ts';
-import { applySensor } from './sensor.ts';
+import { applySensor, confirmFindings } from './sensor.ts';
 import { inspectRepositoryCapabilities } from './engine.ts';
 import type { PlatformRecord } from './types.ts';
 
@@ -87,7 +87,8 @@ test('a certificate that ends in two days is a real problem', () => {
 
 test('the copied report names the trail, the probable cause and the suspect commit', () => {
   const now = Date.now();
-  const sick = applySensor(working('PAY'), [{ text: 'خطأ برمجي ظهر لزوّار الموقع: x is null', page: '/pay', visitors: 2, stack: ['at pay (/app.js:3:9)'], steps: ['نقر button#pay في /pay'] }], new Date(now).toISOString());
+  const reported = applySensor(working('PAY'), [{ text: 'خطأ برمجي ظهر لزوّار الموقع: x is null', page: '/pay', visitors: 2, stack: ['at pay (/app.js:3:9)'], steps: ['نقر button#pay في /pay'] }], new Date(now).toISOString());
+  const sick = confirmFindings(reported, new Set(reported.sensorEvidence!.map(e => e.text)), new Date(now).toISOString());
   sick.siteLastOkAt = new Date(now - 6 * 3_600_000).toISOString();
   sick.recentCommits = [{ sha: 'abcdef1234567', author: 'a', message: 'refactor pay', timestamp: new Date(now - 3_600_000).toISOString(), branch: 'main', changedFiles: ['src/pay.ts'], riskLevel: 'Low', dataIntegrity: 'Live' }];
   const rows = buildRows([sick], [], []);
@@ -97,6 +98,17 @@ test('the copied report names the trail, the probable cause and the suspect comm
   assert.match(text, /المشكلة بدأت بعد آخر تعديل: abcdef1 «refactor pay» — الملفات: src\/pay\.ts/);
   const older = { ...sick, recentCommits: [{ ...sick.recentCommits[0], timestamp: new Date(now - 9 * 3_600_000).toISOString() }] };
   assert.doesNotMatch(buildCopyText(buildRows([older], [], []), 'all'), /المشكلة بدأت بعد آخر تعديل/);
+});
+
+test('a visitor report ORBIT did not confirm leaves the program working and uncounted, and is still there to read and copy', () => {
+  const p = applySensor(working('PAY'), [{ text: 'خطأ برمجي ظهر لزوّار الموقع: any words', page: '/pay', visitors: 9, stack: ['at pay (/app.js:3:9)'], steps: [] }], new Date().toISOString());
+  const rows = buildRows([p], [], []);
+  assert.deepEqual([rows[0].tone, rows[0].text, rows[0].needsCopy, !!rows[0].early], ['ok', REPORTED_TEXT, true, false]);
+  assert.ok(!rows[0].text.includes('any words'), 'the row never repeats what the visitor sent');
+  assert.equal(summarize(rows).headline, 'كل البرامج تعمل');
+  const text = buildCopyText(rows, 'all');
+  assert.match(text, /لا توجد مشاكل مؤكدة/);
+  assert.match(text, /## بلاغات من زوّار لم يؤكدها فحص أوربت[^]*any words[^]*at pay/);
 });
 
 test('the owner is told when the automatic watch itself has gone quiet', () => {

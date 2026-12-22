@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ordinaryApnsPayload } from './apns.ts';
 import { alertSignature, computeAlertChanges } from './alerts.ts';
-import { applySensor, createSensorHub, parseSensorBody } from './sensor.ts';
+import { applySensor, confirmFindings, createSensorHub, parseSensorBody } from './sensor.ts';
 import { buildRows } from './fleetStatus.ts';
 import { inspectRepositoryCapabilities } from './engine.ts';
 import type { ProgramRow } from './fleetStatus.ts';
@@ -58,13 +58,25 @@ const site = () => ({
 } as any);
 const beacon = (session: string, m = 'x is undefined') => parseSensorBody(JSON.stringify({ s: session, r: [{ k: 'error', m, p: '/' }] }));
 
-test('five visitors hitting the same unchanged error send one push, not four', () => {
+test('visitor reports alone never send a push, however many arrive', () => {
+  let t = Date.now() - 10 * 60_000; const hub = createSensorHub(() => t);
+  let p = site(); let memory = computeAlertChanges(buildRows([p], [], []), undefined).next;
+  for (let i = 1; i <= 40; i++) {
+    t += 1000; hub.add(p.id, beacon('visitor_' + i, 'some text ' + (i % 4)), 'ip-' + i);
+    p = applySensor(p, hub.findings(p.id), new Date(t).toISOString());
+    const { messages, next } = computeAlertChanges(buildRows([p], [], []), memory);
+    assert.deepEqual(messages, []); memory = next;
+  }
+});
+
+test('five visitors hitting the same confirmed error send one push, not four', () => {
   let t = Date.now() - 10 * 60_000; const hub = createSensorHub(() => t);
   let p = site(); let memory = computeAlertChanges(buildRows([p], [], []), undefined).next;
   const pushes: string[] = [];
   for (let i = 1; i <= 5; i++) {
     t += 60_000; hub.add(p.id, beacon('visitor_' + i), 'ip-' + i);
     p = applySensor(p, hub.findings(p.id), new Date(t).toISOString());
+    if (i === 2) p = confirmFindings(p, new Set(p.sensorEvidence!.map((e: { text: string }) => e.text)), new Date(t).toISOString()); // ORBIT's own check saw it
     const { messages, next } = computeAlertChanges(buildRows([p], [], []), memory);
     pushes.push(...messages.map(m => m.body)); memory = next;
   }
