@@ -6,8 +6,7 @@
     "url": "https://orbitq8.web.app",
     "errorPath": "offline.html",
     "allowNavigation": [
-      "orbitq8.web.app",
-      "*.googleapis.com"
+      "orbitq8.web.app"
     ]
   },
   "ios": {
