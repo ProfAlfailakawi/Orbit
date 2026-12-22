@@ -1,4 +1,5 @@
-import { applySensor, createSensorHub, originOf, parseSensorBody, sensorClientAddress, sensorNoteTexts } from './src/core/sensor.ts';
+import { applySensor, confirmFindings, createSensorHub, originOf, parseSensorBody, reportsToCheck, sensorClientAddress, sensorNoteTexts } from './src/core/sensor.ts';
+import { confirmReports, REPORT_LOG_MS } from './src/core/sensorCheck.ts';
 import { applyBrowserVisit, parseBrowserReports } from './src/core/browserVisit.ts';
 import { hasCiVerdict } from './src/core/ciStatus.ts';
 import { createRunTracking, listRuns } from './src/core/runTracking.ts';
@@ -36,7 +37,7 @@ import { applyRepoRenames } from './src/core/repoRenames.ts';
 import { applyServerErrors, createCloudLogReader, LOG_WINDOW_MS, parseLogSources, summarizeLogEntries } from './src/core/cloudLogs.ts';
 import { applyProbe, splitProbe } from './src/core/sensorChannel.ts';
 import { buildWeeklyDigest, logProblems } from './src/core/weeklyReport.ts';
-import { buildRows } from './src/core/fleetStatus.ts';
+import { buildRows, REPORTED_TEXT } from './src/core/fleetStatus.ts';
 import { plainStatus } from './src/core/plainError.ts';
 import { createCoalescedWriter } from './src/core/persistQueue.ts';
 import { visitSite, type VisitDeps } from './src/core/visitor.ts';
@@ -796,6 +797,30 @@ async function startServer() {
   const sensorSalt = crypto.randomBytes(32);
   const sensorAddressKey = (req: express.Request) => crypto.createHmac('sha256', sensorSalt).update(sensorClientAddress(req.get('x-forwarded-for'), req.socket.remoteAddress)).digest('base64url').slice(0, 22);
   const sensorOrigins = () => new Map(platforms.map(p => [originOf(siteService.url(p)), p.id] as const).filter(([o]) => o !== null) as Array<[string, string]>);
+  /**
+   * Visitors reported a problem: ORBIT looks for itself right away. The home page and its files are visited, and each reported path is
+   * asked again or looked up in the program's own server log. Only what ORBIT saw can change the status or reach the owner's phone.
+   */
+  async function checkReported(programId: string) {
+    const reported = platforms.find(p => p.id === programId);
+    const url = reported && siteService.url(reported);
+    if (!reported || !url) return;
+    const texts = reportsToCheck(reported).filter(text => sensorHub.allow(`check:${programId}:${text}`, 1, 60_000));
+    if (!texts.length || !sensorHub.allow(`check:${programId}`, 6, 60_000)) return;
+    const source = logSources.find(s => s.codeName === reported.codeName.toUpperCase());
+    const [visit, confirmed] = await Promise.all([
+      visitSite(url, visitDeps),
+      confirmReports(url, texts, {
+        // The status is enough (no body is read), and only the program's own answer counts, not a page it redirects to elsewhere.
+        status: async address => { const got = await safeGet(address, { maxBytes: 1, acceptStatus: () => false }); return got && originOf(got.finalUrl) === originOf(url) ? got.status : null; },
+        ...(source ? { serverLog: async () => { const got = await logReader.read(source, new Date(Date.now() - REPORT_LOG_MS).toISOString()); return 'entries' in got ? got.entries : []; } } : {}),
+      }),
+    ]);
+    if (visit.ok && !confirmed.size) return; // the scheduled watch keeps its own times and speed readings
+    const now = new Date().toISOString();
+    platforms = platforms.map(p => p.id === programId ? confirmFindings(visit.ok ? p : applyVisit(p, url, visit, now), confirmed, now) : p);
+    broadcastRealtimeUpdate('SENSOR_CHECK');
+  }
   app.options('/api/public-sensor', (req, res) => {
     const origin = req.get('origin') || '';
     res.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', Vary: 'Origin' });
@@ -826,7 +851,7 @@ async function startServer() {
       if (changed) {
         broadcastRealtimeUpdate('SENSOR');
         // Answered after the alerts are out: Cloud Run gives the instance CPU only while a request is open.
-        void withinMs(persistenceQueue.then(() => notifyChanges()), 8000).then(() => { res.status(204).end(); });
+        void withinMs(checkReported(programId).catch(() => undefined).then(() => persistenceQueue).then(() => notifyChanges()), 30_000).then(() => { res.status(204).end(); });
         return;
       }
     }
@@ -988,6 +1013,7 @@ async function startServer() {
     if (!rule) {
       // Nothing is broken: the row is only asking for the monitoring to be completed.
       const gap = buildRows(platforms, incidents, events).find(r => r.platform.id === platform.id)?.text;
+      if (gap === REPORTED_TEXT) return res.json({ mode: 'rules', urgency: 'يمكن تأجيلها', meaning: 'زوّار أبلغوا عن خطأ، وفحص أوربت لم يجد الموقع معطلًا. قد يظهر الخطأ على بعض الأجهزة فقط، وقد يكون البلاغ غير صحيح.', action: 'انسخ البلاغ وتأكد منه عند فراغك.' });
       return res.json(gap && gap !== 'يعمل' && gap !== 'برنامج محلي'
         ? { mode: 'rules', urgency: 'يمكن تأجيلها', meaning: `لا شيء معطل، لكن أوربت لا يستطيع التأكد من سلامة هذا البرنامج بعد (${plainStatus(gap).plain}).`, action: 'اضغط «تحديث»، ثم أضف رابط الموقع أو توكن GitHub إن بقيت الرسالة.' }
         : { mode: 'rules', urgency: 'يمكن تأجيلها', meaning: 'لا توجد مشاكل ولا تحذيرات الآن.', action: 'لا شيء مطلوب.' });

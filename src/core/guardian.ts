@@ -3,7 +3,7 @@ import type { BlackBoxFrame, CrossAppPattern, IncidentCaseFile, PlatformRecord }
 import { MANDATORY_CLAUDE_GUARDRAIL, sanitizeTelemetryPayload } from './engine.ts';
 import { displayName } from './displayName.ts';
 import { freshBrowserProblems, freshBrowserWarnings } from './browserVisit.ts';
-import { freshSensorProblems, sensorNoteLines, sensorTrailLines } from './sensor.ts';
+import { freshSensorProblems, sensorNoteLines, sensorTrailLines, unconfirmedReportLines } from './sensor.ts';
 import { certProblems, certWarnings } from './certs.ts';
 import { driftWarnings, releaseSlowdown } from './vitals.ts';
 import { serverProblems, serverWarnings } from './cloudLogs.ts';
@@ -198,6 +198,11 @@ export function buildFleetReportForClaude(platforms: PlatformRecord[], incidents
   if (early.length) {
     lines.push('', '## تحذيرات مبكرة (لا شيء معطل بعد)');
     for (const { p, warnings } of early) { lines.push('### ' + displayName(p)); warnings.forEach(x => lines.push('- ' + x)); }
+  }
+  const reported = fleet.map(p => ({ p, lines: unconfirmedReportLines(p) })).filter(x => x.lines.length);
+  if (reported.length) {
+    lines.push('', '## بلاغات من زوّار لم يؤكدها فحص أوربت (قد تكون خطأ يظهر على بعض الأجهزة فقط، وقد تكون غير صحيحة: تأكد من المشكلة قبل أي تعديل)');
+    for (const { p, lines: l } of reported) { lines.push('### ' + displayName(p)); lines.push(...l); }
   }
   const noted = fleet.map(p => ({ p, lines: sensorNoteLines(p) })).filter(x => x.lines.length);
   if (noted.length) {

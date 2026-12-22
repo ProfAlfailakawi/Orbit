@@ -63,7 +63,7 @@ export function buildLogFilter(service: string, sinceIso: string): string {
 }
 
 export interface LogEntry {
-  timestamp?: string; textPayload?: string; httpRequest?: { status?: number }; resource?: { labels?: { revision_name?: string } };
+  timestamp?: string; textPayload?: string; httpRequest?: { status?: number; requestUrl?: string }; resource?: { labels?: { revision_name?: string } };
   jsonPayload?: { message?: unknown; error?: unknown; msg?: unknown };
 }
 

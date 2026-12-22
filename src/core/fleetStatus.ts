@@ -2,6 +2,7 @@
 import type { IncidentCaseFile, PlatformRecord, RadarEvent } from './types.ts';
 import { generateClaudeMissionPrompt } from './engine.ts';
 import { buildFleetReportForClaude, buildRepairIntelligenceAddendum, getLinkIssue, getProgramProblems, getProgramWarnings } from './guardian.ts';
+import { unconfirmedReports } from './sensor.ts';
 
 export type RowTone = 'bad' | 'warn' | 'ok' | 'local';
 export interface ProgramRow {
@@ -45,6 +46,9 @@ export function sharedLinkReason(platforms: PlatformRecord[]): string | null {
   return top && top[1] > 1 ? top[0] : null;
 }
 
+/** A working program with a visitor report ORBIT's own check did not confirm. Fixed words: the reported text is only in the copied report. */
+export const REPORTED_TEXT = 'يعمل · بلاغ من زوّار لم يؤكده فحص أوربت';
+
 export function buildRows(platforms: PlatformRecord[], incidents: IncidentCaseFile[], events: RadarEvent[]): ProgramRow[] {
   const confirmed = getConfirmedProductionIncidents(incidents, events);
   const shared = sharedLinkReason(platforms);
@@ -63,6 +67,8 @@ export function buildRows(platforms: PlatformRecord[], incidents: IncidentCaseFi
     if (!siteChecked) {
       return { platform: p, tone: 'warn', text: p.productionUrl ? 'الموقع لم يُفحص بعد' : 'لا يوجد رابط للموقع', needsCopy: true, incidents: own };
     }
+    // Visitors reported something ORBIT could not see itself: the program still counts as working (no alert, no count), and the row says so.
+    if (unconfirmedReports(p).length) return { platform: p, tone: 'ok', text: REPORTED_TEXT, needsCopy: true, incidents: own };
     return { platform: p, tone: 'ok', text: 'يعمل', needsCopy: false, incidents: own };
   }).sort((a, b) => toneRank[a.tone] - toneRank[b.tone]);
 }

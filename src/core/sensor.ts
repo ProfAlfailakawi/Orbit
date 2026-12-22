@@ -1,7 +1,8 @@
 /**
  * Browser sensor reports: tiny error notes sent by a program's own pages (public/orbit-sensor.js).
  * Reports come from the open internet, so nothing is trusted: parsed defensively, tied to a known program by Origin,
- * rate-limited, and raised as a problem only when several different visitors hit the same error.
+ * rate-limited, and raised as a problem only when several different visitors hit the same error and ORBIT's own check
+ * (sensorCheck.ts) saw the failure too. Anything else is kept as an unconfirmed report: readable, never an alert.
  */
 import { sanitizeTelemetryPayload } from './engine.ts';
 import type { PlatformRecord } from './types.ts';
@@ -227,7 +228,10 @@ export function applySensor(p: PlatformRecord, found: SensorFinding[], nowIso: s
   const kept = evidenceOf(p)
     .filter(old => !found.some(f => f.text === old.text) && nowMs - lastSeen(old, p) < SENSOR_FRESH_MS)
     .map(old => (old.lastAt ? old : { ...old, lastAt: p.sensorCheckedAt, note: isNote(old) }));
-  const all = [...found, ...kept].slice(0, 7);
+  // A finding ORBIT already confirmed keeps that mark when it is reported again.
+  const confirmed = new Map((p.sensorEvidence || []).filter(e => e.confirmedAt).map(e => [e.text, e.confirmedAt] as const));
+  const current = found.map(f => (confirmed.has(f.text) ? { ...f, confirmedAt: confirmed.get(f.text) } : f));
+  const all = [...current, ...kept].slice(0, 7);
   if (!all.length && !p.sensorEvidence?.length && !p.sensorProblems?.length) return p;
   return { ...p, sensorEvidence: all, sensorProblems: all.filter(f => !isNote(f)).map(describeFinding), sensorCheckedAt: nowIso };
 }
@@ -235,10 +239,30 @@ export function applySensor(p: PlatformRecord, found: SensorFinding[], nowIso: s
 const lastSeen = (e: { lastAt?: string }, p: PlatformRecord) => Date.parse(e.lastAt || p.sensorCheckedAt || '');
 const isFresh = (e: { lastAt?: string }, p: PlatformRecord, nowMs: number) => nowMs - lastSeen(e, p) < SENSOR_FRESH_MS;
 
-/** Corroborated problems seen recently. Records saved before findings carried a time fall back to when the sensor last reported. */
+/** ORBIT's own check saw this failure, and not too long ago. */
+const isConfirmed = (e: Stored, nowMs: number) => Boolean(e.confirmedAt) && nowMs - Date.parse(e.confirmedAt!) < SENSOR_FRESH_MS;
+/** A confirmed finding that is still being reported is looked at again after this long, so its mark never lapses during a long outage. */
+const RECHECK_MS = 3_600_000;
+
+/** Recent findings that several visitors reported and ORBIT's own check confirmed. Only these count as the program's problems. */
 export function freshSensorProblems(p: PlatformRecord, nowMs = Date.now()): string[] {
-  if (p.sensorEvidence?.length) return evidenceOf(p).filter(e => !isNote(e) && isFresh(e, p, nowMs)).map(describeFinding);
-  return p.sensorProblems?.length && p.sensorCheckedAt && nowMs - Date.parse(p.sensorCheckedAt) < SENSOR_FRESH_MS ? p.sensorProblems.filter(t => !isStoredChannelDrop(t)) : [];
+  return evidenceOf(p).filter(e => !isNote(e) && isConfirmed(e, nowMs) && isFresh(e, p, nowMs)).map(describeFinding);
+}
+
+/** Recent findings that several visitors reported but ORBIT has not seen itself: shown and copied, never an alert. */
+export function unconfirmedReports(p: PlatformRecord, nowMs = Date.now()): Stored[] {
+  return evidenceOf(p).filter(e => !isNote(e) && !isConfirmed(e, nowMs) && isFresh(e, p, nowMs));
+}
+
+/** The findings (their texts) ORBIT should look at itself now: the unconfirmed ones, and confirmed ones last seen by ORBIT a while ago. */
+export function reportsToCheck(p: PlatformRecord, nowMs = Date.now()): string[] {
+  return evidenceOf(p).filter(e => !isNote(e) && isFresh(e, p, nowMs) && !(e.confirmedAt && nowMs - Date.parse(e.confirmedAt) < RECHECK_MS)).map(e => e.text);
+}
+
+/** Mark the findings ORBIT's own check has just reproduced. */
+export function confirmFindings(p: PlatformRecord, confirmed: Set<string>, nowIso: string): PlatformRecord {
+  if (!confirmed.size || !p.sensorEvidence?.length) return p;
+  return { ...p, sensorEvidence: p.sensorEvidence.map(e => (confirmed.has(e.text) ? { ...e, confirmedAt: nowIso } : e)) };
 }
 
 const trailOf = (e: { text: string; page: string; stack: string[]; steps: string[] }) => {
@@ -251,7 +275,12 @@ const trailOf = (e: { text: string; page: string; stack: string[]; steps: string
 /** The trail behind the program's fresh sensor problems, as lines for the report pasted to Claude. */
 export function sensorTrailLines(p: PlatformRecord, nowMs = Date.now()): string[] {
   if (!freshSensorProblems(p, nowMs).length) return [];
-  return evidenceOf(p).filter(e => !isNote(e) && (e.stack.length || e.steps.length)).flatMap(trailOf);
+  return evidenceOf(p).filter(e => !isNote(e) && isConfirmed(e, nowMs) && (e.stack.length || e.steps.length)).flatMap(trailOf);
+}
+
+/** The unconfirmed reports with their trail, as lines for the report pasted to Claude. */
+export function unconfirmedReportLines(p: PlatformRecord, nowMs = Date.now()): string[] {
+  return unconfirmedReports(p, nowMs).flatMap(e => [`  - ${describeFinding(e)} — الصفحة ${e.page}`, ...trailOf(e).slice(1)]);
 }
 
 /** Thin evidence (one visitor, scattered connection failures): shown in the report, never in the program's status. */
@@ -259,7 +288,7 @@ export function sensorNoteLines(p: PlatformRecord, nowMs = Date.now()): string[]
   return evidenceOf(p).filter(e => isNote(e) && isFresh(e, p, nowMs)).flatMap(e => [`  - ${e.text} (${visitorsLabel(e.visitors)})`, ...trailOf(e).slice(1)]);
 }
 
-/** The notes as plain texts, for the weekly log. */
+/** The notes and the unconfirmed reports as plain texts, for the weekly log. */
 export function sensorNoteTexts(p: PlatformRecord, nowMs = Date.now()): string[] {
-  return evidenceOf(p).filter(e => isNote(e) && isFresh(e, p, nowMs)).map(e => `ملاحظة من زوّار: ${e.text}`);
+  return evidenceOf(p).filter(e => (isNote(e) || !isConfirmed(e, nowMs)) && isFresh(e, p, nowMs)).map(e => `ملاحظة من زوّار: ${e.text}`);
 }

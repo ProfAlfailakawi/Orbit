@@ -171,3 +171,11 @@ test('Widget corner: the app marks the iPhone Duo before the first render', () =
   assert.match(markers, /iPhone\|iPod/, 'Duo detection must require an iPhone (or the iOS shell)');
   assert.match(markers, /shortScreen <= 720/, 'Duo detection must exclude every iPad (short side >= 744)');
 });
+
+test('Sign-in on a phone: the card follows the title and the sample numbers follow the card', () => {
+  const css = read('src/app.css');
+  const block = css.slice(css.indexOf('/* On a phone the sign-in card comes right after the title'));
+  assert.match(block, /\.login-intro \{ display: contents; \}/);
+  assert.match(block, /\.login-kpis \{ order: 1;/);
+  assert.match(block, /\.is-lost \.btn \{ margin-top: 22px; \}/, 'the button of «غير موجود» stands clear of its sentence');
+});
