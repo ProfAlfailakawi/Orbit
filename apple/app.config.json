@@ -5,9 +5,7 @@
   "nameEn": "Orbit",
   "displayName": "Orbit",
   "url": "https://orbitq8.web.app",
-  "allowNavigation": [
-    "*.googleapis.com"
-  ],
+  "allowNavigation": [],
   "icon": "public/pwa-512x512.png",
   "background": "#161C24",
   "backgroundDark": "#161C24",
