@@ -17,7 +17,8 @@ import { Icon } from './Mark';
 /** True when the native shell explicitly says it is showing the page's everyday actions. */
 export function pageBarIsReplaced(root: HTMLElement = document.documentElement): boolean {
   const shell = root.dataset.nativeShell;
-  return (shell === 'tabs' && root.hasAttribute('data-duo-rail')) || (shell === 'split' && root.hasAttribute('data-duo-tools'));
+  // On a Duo the tabs shell always has its rail (rules v1.1), whether or not it marked the page.
+  return (shell === 'tabs' && (root.hasAttribute('data-duo-rail') || root.dataset.device === 'duo')) || (shell === 'split' && root.hasAttribute('data-duo-tools'));
 }
 
 interface AccountProps {

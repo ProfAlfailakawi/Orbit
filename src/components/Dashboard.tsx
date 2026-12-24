@@ -60,6 +60,8 @@ const hash = (text: string) => [...text].reduce((h, ch) => (h * 31 + ch.charCode
 /** The program's logo; when there is none (or it fails to load) a deterministic monogram, so every satellite looks finished. */
 function Avatar({ platform, src }: { platform: PlatformRecord; src?: string }) {
   const [failed, setFailed] = useState(false);
+  // ORDER and ADMIN carry the same mark; the panel gets it on a gold ground, so the two never look like one program twice.
+  if (src && platform.codeName.toUpperCase() === 'ADMIN') src = '/program-admin.svg';
   useEffect(() => setFailed(false), [src]);
   if (src && !failed) {
     return <span className="avatar"><img src={src} alt="" draggable={false} onError={() => setFailed(true)} /></span>;

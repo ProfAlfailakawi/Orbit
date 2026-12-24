@@ -529,7 +529,8 @@ final class WebSlotController: UIViewController {
             ShellModel.shared.setDuoRail(tab)
             return
         }
-        ShellModel.shared.setDuoRail(barFrame.map { $0.height > 0 } ?? false)
+        // Closed, the system may keep the rail's buttons in a bar with no frame of its own: tabs down the side are enough.
+        ShellModel.shared.setDuoRail((barFrame.map { $0.height > 0 } ?? false) || (placement == .tabs && ShellModel.shared.tabsOnSide))
     }
     private var bottomIsOverBar = false
 
@@ -576,7 +577,7 @@ final class WebSlotController: UIViewController {
         guard stopsAtBottomBar, view.window != nil, !ShellModel.shared.customRail, let bar = tabBarController?.tabBar else { return }
         let frame = bar.convert(bar.bounds, to: view)
         let side = KitTabsSide.onSide(visible: !bar.isHidden, inWindow: bar.window != nil, frame: frame)
-        if ShellModel.shared.tabsOnSide != side { DispatchQueue.main.async { ShellModel.shared.tabsOnSide = side } }
+        if ShellModel.shared.tabsOnSide != side { DispatchQueue.main.async { [weak self] in ShellModel.shared.tabsOnSide = side; self?.pinUnderRail() } }
     }
 
     private var bottomOverBar: Bool {
@@ -746,18 +747,13 @@ struct ShellRoot: View {
     }
 }
 
-/// Holds the OS launch frame until the page has drawn, then lifts away (no second splash).
+/// Holds the OS launch frame until the page has drawn, then lifts away.
 struct LaunchCurtain: View {
-    // The same flat frame the OS already shows from LaunchScreen.storyboard, so the only
-    // splash the person sees is the web one. No re-drawn letter, no second logo.
+    // The same frame the OS already shows from LaunchScreen.storyboard (the mark, 160pt, in the middle of its ground),
+    // so nothing moves or grows between the two. The picture keeps its own size: stretched, it became a giant logo.
     var body: some View {
-        // The picture is drawn INSIDE a layout-neutral frame. A bare `scaledToFill` image reports
-        // its filled size (the splash is square, so a screen-high width), which made the ZStack of
-        // ShellRoot wider than the window while the curtain was up: the page was laid out and
-        // clipped at that wider width, then jumped into place when the curtain lifted.
-        Color.clear
-            .overlay { Image("Splash").resizable().scaledToFill() }
-            .clipped()
+        Color("SplashBackground")
+            .overlay { Image("Splash") }
             .ignoresSafeArea()
             .accessibilityHidden(true)
     }

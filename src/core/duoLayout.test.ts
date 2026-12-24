@@ -74,6 +74,13 @@ test('Duo native toolbar replaces the page refresh and add controls', () => {
   }
 });
 
+test('Duo closed: the page bar never repeats the rail, even when the shell did not mark the page', () => {
+  const css = read('src/app.css');
+  assert.ok(css.includes('html[data-native-shell="tabs"][data-device="duo"] :is(.bar, .btn-add-program, .duo-stand-actions .btn-primary) { display: none; }'));
+  assert.match(read('src/components/DuoViews.tsx'), /shell === 'tabs' && \(root\.hasAttribute\('data-duo-rail'\) \|\| root\.dataset\.device === 'duo'\)/);
+  assert.match(read('apple/ios/App/App/NativeShell.swift'), /placement == \.tabs && ShellModel\.shared\.tabsOnSide/);
+});
+
 // Widget corner (round 4): ONE reserved zone as CSS variables, evaluated for real in every file that carries it.
 // Only the app stylesheet carries the zone: it is switched on by these window-size queries AND html[data-device="duo"] (see the
 // reset test below). The static pages have no device markers, so they carry no zone at all.

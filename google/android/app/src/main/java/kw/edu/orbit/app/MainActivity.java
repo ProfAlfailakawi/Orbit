@@ -21,6 +21,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NavShortcutsPlugin.class);
         super.onCreate(savedInstanceState);
+        // The page appears over the ground of the opening frame (day and night), never over a flash of another colour.
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(getColor(R.color.splash_background));
         if (savedInstanceState == null) openAppLink(getIntent());
     }
 
