@@ -39,8 +39,25 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <script src="/native-polish.js" defer></script>
+  <!-- الافتتاحية: العلامة المعتمدة بلا مربّعها، في سمائها، ونقطةٌ تدور في مدارها. -->
+    <link rel="preload" href="/splash-mark.svg" as="image" type="image/svg+xml" />
+    <style>
+      #splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(1.5px 1.5px at 16% 21%,#dbe7ff,transparent),radial-gradient(1px 1px at 79% 15%,#bcd2ff,transparent),radial-gradient(1.5px 1.5px at 86% 68%,#dbe7ff,transparent),radial-gradient(1px 1px at 27% 79%,#bcd2ff,transparent),radial-gradient(1px 1px at 61% 88%,#8fb0ff,transparent),radial-gradient(1px 1px at 9% 55%,#8fb0ff,transparent),radial-gradient(circle at 50% 50%,#1b2a63 0,transparent min(66vmin,340px)),#0e1433;transition:opacity .45s ease,visibility .45s ease;animation:splash-bail 1ms 12s forwards}
+      #splash.out{opacity:0;visibility:hidden}
+      /* إن لم تصل الحزمة أصلًا فلا تبقى الشاشة محبوسة خلف الافتتاحية. */
+      @keyframes splash-bail{to{visibility:hidden}}
+      #splash div{position:relative;width:140px;height:140px}
+      #splash img{display:block;width:140px;height:140px;animation:splash-in 1s cubic-bezier(.2,.8,.2,1) both}
+      #splash i{position:absolute;inset:-38px;border:1px solid rgba(127,216,255,.2);border-radius:50%;animation:splash-turn 3.2s linear infinite}
+      #splash i::after{content:"";position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:#9fe6ff;box-shadow:0 0 14px 3px rgba(127,216,255,.65)}
+      @keyframes splash-in{from{opacity:0;transform:rotate(-36deg) scale(.86)}}
+      @keyframes splash-turn{to{transform:rotate(1turn)}}
+      @media(prefers-reduced-motion:reduce){#splash img,#splash i{animation:none}#splash{transition:none}}
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><div><i></i><img src="/splash-mark.svg" alt="" width="140" height="140" /></div></div>
+    <!-- /splash -->
     <div id="root"></div>
     <script src="/orbit-sensor.js" async></script>
     <script type="module" src="/src/main.tsx"></script>

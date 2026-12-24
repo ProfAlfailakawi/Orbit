@@ -230,26 +230,28 @@ html:not([data-device="duo"]) .bar-actions .btn[aria-expanded="true"] {
 .orbit-name-bad { color: var(--hero-bad); } .orbit-name-warn { color: var(--hero-warn); } .orbit-name-ok { color: var(--hero-ok); } .orbit-name-local { color: var(--hero-local); }
 
 .ring { position: absolute; left: 50%; top: 50%; aspect-ratio: 1; border-radius: 50%; pointer-events: none; animation: spin var(--dur) linear infinite; }
-.ring-out { width: 87%; margin: -43.5% 0 0 -43.5%; border: 1px dashed rgba(153, 234, 217, .32); --dur: 96s; }
-.ring-inn { width: 55%; margin: -27.5% 0 0 -27.5%; border: 1px solid rgba(116, 230, 204, .3); box-shadow: 0 0 44px rgba(88, 242, 197, .08), inset 0 0 30px rgba(88, 242, 197, .04); --dur: 64s; animation-direction: reverse; }
+/* Spacing: a moon with its state ring is 13.1cqw wide, and the rings sit 15cqw apart, so moons passing each other
+   (the rings turn opposite ways) never touch, and the inner moons stay clear of the core's arc. Keep the numbers together. */
+.ring-out { width: 88%; margin: -44% 0 0 -44%; border: 1px dashed rgba(153, 234, 217, .32); --dur: 96s; }
+.ring-inn { width: 58%; margin: -29% 0 0 -29%; border: 1px solid rgba(116, 230, 204, .3); box-shadow: 0 0 44px rgba(88, 242, 197, .08), inset 0 0 30px rgba(88, 242, 197, .04); --dur: 64s; animation-direction: reverse; }
 /* A glowing arc sweeps along each ring, a comet tail that turns with it. */
 .ring::before { content: ''; position: absolute; inset: -1px; border-radius: 50%; pointer-events: none; background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, rgba(134, 237, 201, .05) 250deg, rgba(134, 237, 201, .5) 350deg, rgba(226, 255, 246, .95) 360deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); filter: drop-shadow(0 0 5px rgba(134, 237, 201, .8)); }
 .ring-inn::before { transform: scaleX(-1); }
-.sat { position: absolute; width: max(44px, 14cqw + 14px); height: max(44px, 14cqw + 14px); margin: min(-22px, -7cqw - 7px) 0 0 min(-22px, -7cqw - 7px); padding: 0; border: 0; background: transparent; display: grid; place-items: center; color: var(--hero-1); z-index: 1; pointer-events: auto; }
+.sat { position: absolute; width: max(44px, 11.6cqw + 10px); height: max(44px, 11.6cqw + 10px); margin: min(-22px, -5.8cqw - 5px) 0 0 min(-22px, -5.8cqw - 5px); padding: 0; border: 0; background: transparent; display: grid; place-items: center; color: var(--hero-1); z-index: 1; pointer-events: auto; }
 .sat:focus-visible { outline: 3px solid var(--hero-accent); outline-offset: 0; border-radius: 50%; }
-.sat-in { position: relative; display: grid; place-items: center; width: 14cqw; height: 14cqw; animation: spin var(--dur) linear infinite; }
+.sat-in { position: relative; display: grid; place-items: center; width: 11.6cqw; height: 11.6cqw; animation: spin var(--dur) linear infinite; }
 .ring-out .sat-in { animation-direction: reverse; }
 .sat-bob { display: grid; place-items: center; animation: arrive .8s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--k, 0) * 110ms + 300ms); }
-.sat-dot { position: relative; display: grid; place-items: center; width: 14cqw; height: 14cqw; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--c), 0 0 0 7px rgba(255, 255, 255, .06), 0 8px 22px -6px var(--g), 0 0 22px var(--g); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease; }
+.sat-dot { position: relative; display: grid; place-items: center; width: 11.6cqw; height: 11.6cqw; border-radius: 50%; background: #fff; box-shadow: 0 0 0 max(1.5px, .75cqw) var(--c), 0 8px 22px -6px var(--g), 0 0 18px var(--g); transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease; }
 .sat-bad { --c: var(--hero-bad); --g: rgba(255, 122, 104, .75); }
 .sat-warn { --c: var(--hero-warn); --g: rgba(247, 178, 60, .6); }
 .sat-ok { --c: var(--hero-ok); --g: rgba(107, 232, 190, .5); }
 .sat-local { --c: var(--hero-local); --g: transparent; }
-.sat:hover .sat-dot, .sat.is-selected .sat-dot { transform: scale(1.2); box-shadow: 0 0 0 3px var(--c), 0 0 0 8px rgba(255, 255, 255, .18), 0 0 30px var(--g); }
+.sat:hover .sat-dot, .sat.is-selected .sat-dot { transform: scale(1.12); box-shadow: 0 0 0 3px var(--c), 0 0 26px 2px var(--g); }
 .avatar { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #fff; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.1); display: block; user-select: none; -webkit-user-drag: none; }
-.avatar-mono { color: #fff; font-family: 'Orbit Sans', sans-serif; font-weight: 700; font-size: 5.8cqw; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
-.sat-flag { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: max(18px, 5.4cqw); height: max(18px, 5.4cqw); border-radius: 50%; background: var(--c); color: var(--hero-1); border: 2px solid #0b1a30; }
+.avatar-mono { color: #fff; font-family: 'Orbit Sans', sans-serif; font-weight: 700; font-size: 4.9cqw; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.sat-flag { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: max(14px, 4.4cqw); height: max(14px, 4.4cqw); border-radius: 50%; background: var(--c); color: var(--hero-1); border: 2px solid #0b1a30; }
 .sat-flag svg { display: block; }
 .detail-badge .sat-flag { width: 18px; height: 18px; }
 .sat-flag circle[r=".6"], .detail-badge circle[r=".6"] { fill: currentColor; stroke: none; }
@@ -1025,8 +1027,8 @@ html[data-theme="light"] .ring::before { background: conic-gradient(from 0deg, t
 html[data-theme="light"] .sat-bad { --g: rgba(179, 38, 30, .32); }
 html[data-theme="light"] .sat-warn { --g: rgba(138, 74, 0, .28); }
 html[data-theme="light"] .sat-ok { --g: rgba(8, 112, 79, .24); }
-html[data-theme="light"] .sat-dot { box-shadow: 0 0 0 3px var(--c), 0 0 0 7px rgba(255, 255, 255, .7), 0 8px 18px -6px var(--g), 0 6px 16px -8px rgba(26, 52, 98, .4); }
-html[data-theme="light"] .sat:hover .sat-dot, html[data-theme="light"] .sat.is-selected .sat-dot { box-shadow: 0 0 0 3px var(--c), 0 0 0 8px rgba(255, 255, 255, .9), 0 0 0 9px color-mix(in srgb, var(--c) 30%, transparent), 0 10px 22px -6px var(--g); }
+html[data-theme="light"] .sat-dot { box-shadow: 0 0 0 max(1.5px, .75cqw) var(--c), 0 8px 18px -6px var(--g), 0 6px 16px -8px rgba(26, 52, 98, .4); }
+html[data-theme="light"] .sat:hover .sat-dot, html[data-theme="light"] .sat.is-selected .sat-dot { box-shadow: 0 0 0 3px var(--c), 0 10px 22px -4px var(--g); }
 html[data-theme="light"] .sat-flag { border-color: #ffffff; }
 
 /* The detail card: frosted paper instead of frosted night. */
@@ -1165,6 +1167,11 @@ html[data-native-shell="tabs"][data-duo-rail] .shell, html[data-native-shell="sp
 /* «إضافة برنامج» is already the rail's «+». */
 html[data-native-shell="tabs"][data-duo-rail] .btn-add-program, html[data-native-shell="split"][data-duo-tools] .btn-add-program { display: none; }
 html[data-native-shell="tabs"][data-duo-rail] .duo-stand-actions .btn-primary, html[data-native-shell="split"][data-duo-tools] .duo-stand-actions .btn-primary { display: none; }
+/* On the Duo the rail is up in every posture (rules v1.1), and closed it is the system's own: the shell marked the page there only
+   while a navigation bar had a frame, so the page kept its bar beside the rail (refresh twice). The tabs shell on a Duo is enough. */
+html[data-native-shell="tabs"][data-device="duo"] { --bar-h: 0px; --dock-h: 0px; }
+html[data-native-shell="tabs"][data-device="duo"] :is(.bar, .btn-add-program, .duo-stand-actions .btn-primary) { display: none; }
+html[data-native-shell="tabs"][data-device="duo"] .shell { padding-bottom: 0; }
 .duo-account .btn { width: 100%; }
 
 /* «كتاب مفتوح»: in the book the chosen program gets its own page (see, then act) beside the list. */

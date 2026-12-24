@@ -18,6 +18,8 @@ final class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         guard let webView = webView else { return }
+        // First, so that a replaced load is never mistaken for an outage (see LaunchGuard).
+        LaunchGuard.install(on: webView) { [weak self] in self?.network.isOnline ?? true }
         NativePrint.install(on: webView, host: self)
         NativeBridge.install(on: webView, host: self)
         ShellScript.install(on: webView)

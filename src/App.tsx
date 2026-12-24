@@ -553,7 +553,7 @@ function OrbitApp() {
   }, []);
 
   if (isLocked && !sessionChecked) {
-    return <div className="login-wrap boot-wait" dir="rtl" role="status" aria-live="polite">جارٍ التحميل…</div>;
+    return <div className="login-wrap boot-wait" dir="rtl" data-splash-hold role="status" aria-live="polite">جارٍ التحميل…</div>;
   }
 
   if (isLocked) {
