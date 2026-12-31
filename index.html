@@ -50,13 +50,19 @@
       #splash img{display:block;width:140px;height:140px;animation:splash-in 1s cubic-bezier(.2,.8,.2,1) both}
       #splash i{position:absolute;inset:-38px;border:1px solid rgba(127,216,255,.2);border-radius:50%;animation:splash-turn 3.2s linear infinite}
       #splash i::after{content:"";position:absolute;top:-4px;left:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:#9fe6ff;box-shadow:0 0 14px 3px rgba(127,216,255,.65)}
+      #splash i.o2{inset:-86px;border-color:rgba(127,216,255,.12);animation-duration:7s;animation-direction:reverse}
+      #splash i.o2::after{background:#b9a6ff;box-shadow:0 0 14px 3px rgba(160,140,255,.6)}
+      #splash i.o3{inset:-140px;border-color:rgba(127,216,255,.07);animation-duration:11s}
+      #splash i.o3::after{width:6px;height:6px;left:calc(50% - 3px);top:-3px;background:#7ff0c8;box-shadow:0 0 12px 3px rgba(110,240,200,.55)}
+      #splash p{position:absolute;bottom:max(13vh,44px);left:0;right:0;margin:0;text-align:center;direction:rtl;font-family:-apple-system,BlinkMacSystemFont,'SF Arabic','Segoe UI','Noto Sans Arabic',Tahoma,sans-serif;font-size:27px;font-weight:300;color:#dbe6ff;text-shadow:0 0 22px rgba(127,216,255,.55);animation:splash-words 1s .5s ease both}
+      @keyframes splash-words{from{opacity:0}}
       @keyframes splash-in{from{opacity:0;transform:rotate(-36deg) scale(.86)}}
       @keyframes splash-turn{to{transform:rotate(1turn)}}
-      @media(prefers-reduced-motion:reduce){#splash img,#splash i{animation:none}#splash{transition:none}}
+      @media(prefers-reduced-motion:reduce){#splash img,#splash i,#splash p{animation:none}#splash{transition:none}}
     </style>
   </head>
   <body>
-    <div id="splash" aria-hidden="true"><div><i></i><img src="/splash-mark.svg" alt="" width="140" height="140" /></div></div>
+    <div id="splash" aria-hidden="true"><div><i class="o2"></i><i class="o3"></i><i></i><img src="/splash-mark.svg" alt="" width="140" height="140" /></div><p>أوربت</p></div>
     <!-- /splash -->
     <div id="root"></div>
     <script src="/orbit-sensor.js" async></script>

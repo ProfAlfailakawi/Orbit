@@ -16,16 +16,7 @@
                     <view key="view" id="snD-IY-ifK">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
-                        <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="Splash" translatesAutoresizingMaskIntoConstraints="NO" id="lmk-01-img"/>
-                        </subviews>
                         <color key="backgroundColor" name="SplashBackground"/>
-                        <constraints>
-                            <constraint firstItem="lmk-01-img" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="lmk-01-cxx"/>
-                            <constraint firstItem="lmk-01-img" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="lmk-01-cyy"/>
-                            <constraint firstItem="lmk-01-img" firstAttribute="width" constant="160" id="lmk-01-wid"/>
-                            <constraint firstItem="lmk-01-img" firstAttribute="height" constant="160" id="lmk-01-hgt"/>
-                        </constraints>
                     </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -34,7 +25,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="Splash" width="160" height="160"/>
         <namedColor name="SplashBackground">
             <color red="0.054901960784313725" green="0.078431372549019607" blue="0.20000000000000001" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
